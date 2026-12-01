@@ -4,14 +4,19 @@ import arc.graphics.*;
 import arc.math.geom.*;
 import mindustry.content.*;
 import mindustry.entities.bullet.*;
+import mindustry.entities.part.*;
+import mindustry.entities.part.DrawPart.*;
+import mindustry.entities.pattern.*;
 import mindustry.gen.*;
 import mindustry.type.*;
 import mindustry.type.unit.*;
 import mindustry.world.blocks.units.*;
 import mindustry.world.blocks.units.UnitAssembler.*;
+import orbitalfortress.type.*;
 
 public class OFUnitTypes{
     public static UnitType solaris;
+    public static SiegeTankUnitType hyperion;
 
     public static void load(){
         // T9 siege tank. Sprite: assets/sprites/units/solaris.png (300x159 px, front facing up).
@@ -89,6 +94,126 @@ public class OFUnitTypes{
                     backColor = Color.valueOf("e0a83a");
                     frontColor = Color.valueOf("fff2c4");
                     hitEffect = Fx.flakExplosion;
+                }};
+            }});
+        }};
+
+        // T10 beam fortress. Sprites: hyperion.png (hull, 352x230 px), hyperion-leg.png (one anchor leg,
+        // drawn 8 times), hyperion-battery.png (side turret). Anchoring logic lives in SiegeTankUnitType.
+        hyperion = new SiegeTankUnitType("hyperion"){{
+            constructor = TankUnit::create;
+
+            hitSize = 72f;
+            health = 120000f;
+            armor = 50f;
+            speed = 0.35f;
+            rotateSpeed = 0.5f;
+            crushDamage = 12f;
+            crushFragile = true;
+            floorMultiplier = 0.3f;
+            faceTarget = true;
+            immunities.addAll(StatusEffects.burning, StatusEffects.melting);
+
+            tankMoveSound = Sounds.tankMoveHeavy;
+            drawCell = false;
+            treadRects = new Rect[0];
+
+            reactorY = 15f;
+
+            // 8 anchors (4 per side, mirrored). Leg sprite points 33.8 degrees from +x when unrotated,
+            // its center is the hip joint. Stowed: folded back under the hull. Deployed: splayed out.
+            float legBaseAngle = 33.8f, stowedDir = -100f;
+            float[][] hips = {{37.4f, -18f}, {42f, -7.8f}, {42.5f, 2.4f}, {39.9f, 12.6f}};
+            float[] deployedDir = {8f, 24f, 38f, 52f};
+            float legLength = 20f;
+            anchorFeet = new Vec2[hips.length];
+
+            for(int i = 0; i < hips.length; i++){
+                float hx = hips[i][0], hy = hips[i][1], dir = deployedDir[i];
+                anchorFeet[i] = new Vec2().trns(dir, legLength).add(hx, hy);
+
+                parts.add(new RegionPart("-leg"){{
+                    mirror = true;
+                    under = true;
+                    progress = PartProgress.warmup;
+                    x = hx - 8f;
+                    y = hy;
+                    rotation = stowedDir - legBaseAngle;
+                    moveX = 8f;
+                    moveRot = dir - stowedDir;
+                }});
+            }
+
+            // Main weapon: the Hyperion plasma projector (no sprite, fires from the reactor).
+            // Anchor (warmup) -> 4 s charge -> 5 s continuous beam -> 8 s cooldown.
+            weapons.add(new Weapon(){{
+                x = 0f;
+                y = 0f;
+                shootY = 16f;
+                mirror = false;
+                rotate = true;
+                rotateSpeed = 0.35f;
+                rotationLimit = 60f;
+                shootCone = 6f;
+
+                continuous = true;
+                reload = 60f * 8f;
+                shoot.firstShotDelay = 60f * 4f;
+                minWarmup = 0.94f;
+                shootWarmupSpeed = 0.025f;
+                recoil = 0f;
+                shake = 2f;
+                chargeSound = Sounds.chargeVela;
+                shootSound = Sounds.beamMeltdown;
+
+                bullet = new ContinuousLaserBulletType(125f){{
+                    length = 320f;
+                    width = 16f;
+                    lifetime = 60f * 5f;
+                    shake = 2f;
+                    largeHit = true;
+                    colors = new Color[]{
+                        Color.valueOf("ffa82e").a(0.45f), Color.valueOf("ffc94d").a(0.7f),
+                        Color.valueOf("ffe18f"), Color.white
+                    };
+                    lightColor = hitColor = Color.valueOf("ffd37f");
+                    hitEffect = Fx.hitMeltdown;
+                    chargeEffect = Fx.lancerLaserCharge;
+                    status = StatusEffects.melting;
+                    statusDuration = 60f * 2f;
+                    incendChance = 0.4f;
+                    incendAmount = 1;
+                    incendSpread = 8f;
+                }};
+            }});
+
+            // 2x triple-barrel plasma batteries on the side mounts.
+            weapons.add(new Weapon("orbital-rail-fortress-hyperion-battery"){{
+                x = 27.2f;
+                y = -5.2f;
+                mirror = true;
+                alternate = true;
+                rotate = true;
+                rotateSpeed = 2.5f;
+                reload = 40f;
+                recoil = 2f;
+                shootY = 0f;
+                shootSound = Sounds.shootLaser;
+
+                shoot = new ShootBarrel(){{
+                    barrels = new float[]{-3f, 15.5f, 0f, 0f, 15.5f, 0f, 3f, 15.5f, 0f};
+                    shots = 3;
+                    shotDelay = 4f;
+                }};
+
+                bullet = new LaserBoltBulletType(7.5f, 80f){{
+                    lifetime = 36f;
+                    width = 3f;
+                    height = 12f;
+                    backColor = hitColor = lightColor = Color.valueOf("ffb33f");
+                    frontColor = Color.white;
+                    hitEffect = Fx.hitLaserColor;
+                    despawnEffect = Fx.hitLaserColor;
                 }};
             }});
         }};

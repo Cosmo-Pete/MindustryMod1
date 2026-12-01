@@ -1,0 +1,161 @@
+package orbitalfortress.type;
+
+import arc.graphics.*;
+import arc.graphics.g2d.*;
+import arc.math.*;
+import arc.math.geom.*;
+import arc.util.*;
+import mindustry.entities.*;
+import mindustry.entities.units.*;
+import mindustry.gen.*;
+import mindustry.graphics.*;
+import mindustry.type.unit.*;
+import orbitalfortress.content.*;
+
+import java.util.*;
+
+import static mindustry.Vars.*;
+
+/**
+ * A tank that anchors itself before firing its main weapon (weapon index 0).
+ * <ul>
+ *     <li>While the main weapon warms up, charges or fires, the tank cannot move.</li>
+ *     <li>While the main weapon's continuous bullet is active, lightning arcs out of the anchors
+ *     and fires are left along the beam.</li>
+ *     <li>When the beam ends, the anchors vent a shockwave that knocks back, damages and slows nearby enemies.</li>
+ * </ul>
+ */
+public class SiegeTankUnitType extends TankUnitType{
+    /** Anchor foot positions (world units, x right / y forward) of the right side; mirrored for the left side. */
+    public Vec2[] anchorFeet = {};
+    /** Point the main weapon fires from, used for the charge glow. */
+    public float reactorY = 0f;
+    /** Hull turn speed (degrees/tick) while anchored. */
+    public float anchoredTurnSpeed = 0.4f;
+
+    public Color energyColor = Color.valueOf("ffd37f");
+    public Color lightningColor = Color.valueOf("c9f0ff");
+
+    public float lightningChance = 0.12f, lightningDamage = 45f;
+    public int lightningLength = 9;
+    public float fireChance = 0.08f;
+
+    public float shockwaveRadius = 15f * 8f, shockwaveDamage = 350f, shockwaveForce = 20f;
+    public float shockwaveSlowDuration = 60f * 4f;
+
+    public Effect shockwaveEffect = new Effect(45f, 300f, e -> {
+        Draw.color(Color.valueOf("ffd37f"), Color.valueOf("c9f0ff"), e.fin());
+        Lines.stroke(8f * e.fout());
+        Lines.circle(e.x, e.y, e.rotation * e.finpow());
+        Draw.alpha(0.25f * e.fout());
+        Fill.circle(e.x, e.y, e.rotation * e.finpow());
+        Draw.reset();
+    });
+
+    /** Per-unit anchor state. Weak keys, so dead units are dropped automatically. */
+    protected final Map<Unit, AnchorState> states = new WeakHashMap<>();
+
+    protected static class AnchorState{
+        boolean beamActive;
+    }
+
+    public SiegeTankUnitType(String name){
+        super(name);
+    }
+
+    public boolean isAnchored(Unit unit){
+        if(unit.mounts.length == 0) return false;
+        WeaponMount main = unit.mounts[0];
+        return main.warmup > 0.05f || main.charging || main.bullet != null;
+    }
+
+    @Override
+    public void update(Unit unit){
+        super.update(unit);
+        if(unit.mounts.length == 0) return;
+
+        AnchorState state = states.computeIfAbsent(unit, u -> new AnchorState());
+        WeaponMount main = unit.mounts[0];
+        boolean anchored = isAnchored(unit);
+
+        if(anchored){
+            unit.apply(OFStatusEffects.anchored, 10f);
+            unit.vel.setZero();
+
+            // The anchored status also stops normal turning, so slowly traverse the hull toward the target here,
+            // so the main weapon (which has a limited rotation arc) can bring its beam on target.
+            if(main.shoot){
+                float targetAngle = Angles.angle(unit.x, unit.y, main.aimX, main.aimY);
+                unit.rotation = Angles.moveToward(unit.rotation, targetAngle, anchoredTurnSpeed * Time.delta);
+            }
+        }
+
+        boolean beamActive = main.bullet != null;
+        if(beamActive){
+            updateBeamEffects(unit, main);
+        }
+
+        // Firing ends -> the anchors vent the excess energy as a shockwave.
+        // (Done when the beam stops rather than when the legs retract: the legs only retract once no enemy
+        // is in weapon range, so a shockwave at that moment would never hit anything.)
+        if(state.beamActive && !beamActive){
+            shockwave(unit);
+        }
+        state.beamActive = beamActive;
+    }
+
+    protected void updateBeamEffects(Unit unit, WeaponMount main){
+        // electric discharges out of the anchors (they ground the excess energy)
+        if(anchorFeet.length > 0 && Mathf.chanceDelta(lightningChance)){
+            Vec2 foot = anchorFeet[Mathf.random(anchorFeet.length - 1)];
+            float side = Mathf.randomSign();
+            Tmp.v1.set(foot.x * side, foot.y).rotate(unit.rotation - 90f).add(unit);
+            float angle = unit.rotation - 90f + (side > 0 ? 0f : 180f) + Mathf.range(70f);
+            Lightning.create(unit.team, lightningColor, lightningDamage, Tmp.v1.x, Tmp.v1.y, angle, lightningLength + Mathf.random(5));
+        }
+
+        // molten trail: leave fires along the beam
+        Bullet beam = main.bullet;
+        if(Mathf.chanceDelta(fireChance)){
+            float len = Mathf.random(Mathf.dst(beam.x, beam.y, beam.aimX, beam.aimY));
+            Tmp.v2.trns(beam.rotation(), len).add(beam.x, beam.y);
+            var tile = world.tileWorld(Tmp.v2.x, Tmp.v2.y);
+            if(tile != null) Fires.create(tile);
+        }
+    }
+
+    protected void shockwave(Unit unit){
+        shockwaveEffect.at(unit.x, unit.y, shockwaveRadius);
+        Effect.shake(6f, 30f, unit);
+        Units.nearbyEnemies(unit.team, unit.x, unit.y, shockwaveRadius, other -> {
+            float dst = other.dst(unit);
+            float power = 1f - Mathf.clamp(dst / shockwaveRadius);
+            Tmp.v1.set(other).sub(unit).setLength(shockwaveForce * (0.5f + power) * 60f);
+            other.impulse(Tmp.v1);
+            other.damage(shockwaveDamage * (0.4f + 0.6f * power));
+            other.apply(mindustry.content.StatusEffects.slow, shockwaveSlowDuration);
+        });
+    }
+
+    @Override
+    public void draw(Unit unit){
+        super.draw(unit);
+        if(unit.mounts.length == 0) return;
+
+        WeaponMount main = unit.mounts[0];
+        float glow = main.bullet != null ? 1f : main.charge;
+        if(glow > 0.001f){
+            Tmp.v1.trns(unit.rotation, reactorY).add(unit);
+            float pulse = 1f + Mathf.absin(Time.time, 3f, 0.15f);
+            Draw.z(Layer.effect);
+            Draw.blend(Blending.additive);
+            Draw.color(energyColor, glow * 0.8f);
+            Fill.circle(Tmp.v1.x, Tmp.v1.y, (4f + 10f * glow) * pulse);
+            Draw.color(Color.white, glow * 0.9f);
+            Fill.circle(Tmp.v1.x, Tmp.v1.y, (2f + 5f * glow) * pulse);
+            Draw.blend();
+            Draw.reset();
+            Drawf.light(Tmp.v1.x, Tmp.v1.y, 60f + 80f * glow, energyColor, 0.8f * glow);
+        }
+    }
+}
