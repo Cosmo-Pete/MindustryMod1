@@ -1,20 +1,20 @@
 #the mod name as displayed in-game
-displayName: "Java Mod Template"
+displayName: "Orbital Rail-Fortress"
 
-#the internal name of your mod
-name: "example-java-mod"
+#the internal name of your mod; also the prefix of every sprite name
+name: "orbital-rail-fortress"
 
 #your name
-author: "You"
+author: "Cosmo-Pete"
 
 #the fully qualified main class of the mod
-main: "example.ExampleJavaMod"
+main: "orbitalfortress.OrbitalFortressMod"
 
 #the mod description as seen in the mod dialog
-description: "A Mindustry Java mod template."
+description: "Super-heavy T9/T10 siege tanks of the Orbital Rail-Fortress faction."
 
 #the mod version
-version: 1.0.0
+version: 0.1.0
 
 #the minimum game build required to run this mod
 minGameVersion: 160

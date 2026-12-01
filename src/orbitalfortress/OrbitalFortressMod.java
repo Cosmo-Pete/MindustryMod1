@@ -1,0 +1,14 @@
+package orbitalfortress;
+
+import arc.util.*;
+import mindustry.mod.*;
+import orbitalfortress.content.*;
+
+public class OrbitalFortressMod extends Mod{
+
+    @Override
+    public void loadContent(){
+        Log.info("[Orbital Rail-Fortress] Loading content.");
+        OFUnitTypes.load();
+    }
+}
