@@ -1,11 +1,14 @@
 package orbitalfortress;
 
 import mindustry.entities.pattern.*;
+import orbitalfortress.content.*;
 import orbitalfortress.type.*;
 import orbitalfortress.ui.*;
 import orbitalfortress.world.*;
 import org.junit.jupiter.api.*;
 
+import javax.imageio.*;
+import java.awt.image.*;
 import java.io.*;
 import java.nio.charset.*;
 import java.nio.file.*;
@@ -36,17 +39,16 @@ public class ModLogicTest{
     }
 
     @Test
-    void orbitalFoundryArmReachExceedsCenterDistanceForFoundryAndDock(){
-        for(int size : new int[]{11, 13}){
-            float half = size * 4f;
-            float armOffset = half - 24f;
-            float armUpper = armOffset * 1.15f;
-            float armLower = armOffset * 0.95f;
-            double centerDist = armOffset * Math.sqrt(2.0);
-            assertTrue(armUpper + armLower > centerDist + 4.0,
-                "Reach must exceed center distance for size " + size);
+    void orbitalFactoriesInitDeriveValidArmReachForFoundryAndShipyard(){
+        for(int s : new int[]{11, 13}){
+            OrbitalFoundry foundry = s == 13 ? new OrbitalShipyard("test-shipyard-" + s) : new OrbitalFoundry("test-foundry-" + s);
+            foundry.size = s;
+            foundry.init();
+            float reach = foundry.armUpper + foundry.armLower;
+            double centerDist = foundry.armOffset * Math.sqrt(2.0);
+            assertTrue(reach > centerDist + 4.0, "Arm reach must exceed center distance for size " + s);
+            assertTrue(foundry.padRadius > 0f && foundry.gantryTravel > 0f);
         }
-        assertNotNull(OrbitalFoundry.class);
     }
 
     @Test
@@ -58,20 +60,47 @@ public class ModLogicTest{
     }
 
     @Test
-    void controlsParseRejectsNullAndMalformedPackets(){
+    void controlsParseRejectsNullEmptyAndMalformedPackets(){
         assertNull(OFControls.parse(null));
         assertNull(OFControls.parse(""));
         assertNull(OFControls.parse("nocolon"));
         assertNull(OFControls.parse(":1"));
+        assertNull(OFControls.parse("abc:1"));
+        assertNull(OFControls.parse("42:2"));
     }
 
     @Test
-    void bundleContainsAllRequiredKeysAndAssetsExist() throws IOException{
+    void shipTrackingClearsCleanly(){
+        OFShipUnitType.clearTurnTracking();
+        assertEquals(0, OFShipUnitType.trackedUnitsCount());
+    }
+
+    @Test
+    void bundleContainsAllRequiredNameAndDescriptionKeys() throws IOException{
         Properties props = new Properties();
         try(Reader r = Files.newBufferedReader(Path.of("assets/bundles/bundle.properties"), StandardCharsets.UTF_8)){
             props.load(r);
         }
-        String[] requiredKeys = {
+        String[] unitsAndBlocks = {
+            "unit.orbital-rail-fortress-solaris",
+            "unit.orbital-rail-fortress-hyperion",
+            "unit.orbital-rail-fortress-seraphim",
+            "unit.orbital-rail-fortress-valkyrie",
+            "unit.orbital-rail-fortress-aurelius",
+            "unit.orbital-rail-fortress-aether",
+            "unit.orbital-rail-fortress-nemesis",
+            "unit.orbital-rail-fortress-tartarus",
+            "unit.orbital-rail-fortress-chronos",
+            "unit.orbital-rail-fortress-tartarus-drone",
+            "block.orbital-rail-fortress-orbital-foundry",
+            "block.orbital-rail-fortress-dreadnought-dock",
+            "block.orbital-rail-fortress-orbital-shipyard"
+        };
+        for(String prefix : unitsAndBlocks){
+            assertTrue(props.containsKey(prefix + ".name") && !props.getProperty(prefix + ".name").isBlank(), "Missing .name: " + prefix);
+            assertTrue(props.containsKey(prefix + ".description") && !props.getProperty(prefix + ".description").isBlank(), "Missing .description: " + prefix);
+        }
+        String[] statAndUiKeys = {
             "orbital-rail-fortress.anchor",
             "orbital-rail-fortress.drive",
             "orbital-rail-fortress.anchoring",
@@ -88,37 +117,60 @@ public class ModLogicTest{
             "orbital-rail-fortress.stat.radar-sight",
             "orbital-rail-fortress.stat.orbital-strike",
             "orbital-rail-fortress.stat.missile-cells",
+            "orbital-rail-fortress.stat.rail-charge",
+            "orbital-rail-fortress.stat.runway",
             "ability.anchoredforcefield",
             "ability.anchoredforcefield.description",
             "status.orbital-rail-fortress-anchored.name",
-            "status.orbital-rail-fortress-anchored.description",
-            "unit.orbital-rail-fortress-solaris.name",
-            "unit.orbital-rail-fortress-hyperion.name",
-            "unit.orbital-rail-fortress-seraphim.name",
-            "unit.orbital-rail-fortress-valkyrie.name",
-            "unit.orbital-rail-fortress-aurelius.name",
-            "block.orbital-rail-fortress-orbital-foundry.name",
-            "block.orbital-rail-fortress-dreadnought-dock.name",
-            "block.orbital-rail-fortress-orbital-shipyard.name",
-            "unit.orbital-rail-fortress-aether.name",
-            "unit.orbital-rail-fortress-nemesis.name",
-            "unit.orbital-rail-fortress-tartarus.name",
-            "unit.orbital-rail-fortress-chronos.name",
-            "unit.orbital-rail-fortress-tartarus-drone.name"
+            "status.orbital-rail-fortress-anchored.description"
         };
-        for(String key : requiredKeys){
+        for(String key : statAndUiKeys){
             assertTrue(props.containsKey(key) && !props.getProperty(key).isBlank(), "Missing bundle key: " + key);
+        }
+    }
+
+    @Test
+    void allAssetsExistWithValidDimensions() throws IOException{
+        assertTrue(Files.isRegularFile(Path.of("icon.png")));
+        assertTrue(Files.isRegularFile(Path.of("assets/maps/orbital-proving-grounds.msav")));
+
+        for(String snd : new String[]{"orbital-anchor", "orbital-charge", "orbital-missile", "orbital-strike"}){
+            assertTrue(Files.isRegularFile(Path.of("assets/sounds/" + snd + ".ogg")), "Missing sound: " + snd);
+        }
+
+        String[] allUnits = {
+            "solaris", "hyperion", "seraphim", "valkyrie", "aurelius",
+            "aether", "nemesis", "tartarus", "chronos"
+        };
+        for(String u : allUnits){
+            assertTrue(Files.isRegularFile(Path.of("assets/sprites/units/" + u + ".png")), "Missing hull: " + u);
+            assertTrue(Files.isRegularFile(Path.of("assets/sprites/units/" + u + "-cell.png")), "Missing cell: " + u);
+        }
+        for(String ship : new String[]{"aether", "nemesis", "tartarus", "chronos"}){
+            BufferedImage img = ImageIO.read(Path.of("assets/sprites/units/" + ship + ".png").toFile());
+            assertEquals(0, img.getWidth() % 2, "Even width expected for " + ship);
+            assertEquals(0, img.getHeight() % 2, "Even height expected for " + ship);
+            assertTrue(Files.isRegularFile(Path.of("assets/sprites/units/" + ship + "-heat.png")), "Missing heat: " + ship);
+        }
+
+        String[] turrets = {
+            "chronos-turret", "chronos-pd", "tartarus-turret", "tartarus-pd",
+            "aether-turret", "aether-pd", "nemesis-pd"
+        };
+        for(String t : turrets){
+            BufferedImage img = ImageIO.read(Path.of("assets/sprites/units/" + t + ".png").toFile());
+            assertEquals(0, img.getWidth() % 2, "Even width expected for " + t);
+            assertEquals(img.getWidth(), img.getHeight(), "Square turret expected for " + t);
+        }
+
+        assertTrue(Files.isRegularFile(Path.of("assets/sprites/units/tartarus-drone.png")));
+        assertTrue(Files.isRegularFile(Path.of("assets/sprites/units/tartarus-railplate-heat.png")));
+        for(String b : new String[]{"orbital-foundry", "dreadnought-dock", "orbital-shipyard"}){
+            assertTrue(Files.isRegularFile(Path.of("assets/sprites/blocks/" + b + ".png")), "Missing block: " + b);
+            assertTrue(Files.isRegularFile(Path.of("assets/sprites/blocks/" + b + "-top.png")), "Missing block top: " + b);
+            assertTrue(Files.isRegularFile(Path.of("assets/sprites/blocks/" + b + "-out.png")), "Missing block out: " + b);
         }
         assertNotNull(OFShipUnitType.class);
         assertNotNull(OrbitalShipyard.class);
-        assertTrue(Files.isRegularFile(Path.of("icon.png")));
-        assertTrue(Files.isRegularFile(Path.of("assets/maps/orbital-proving-grounds.msav")));
-        for(String ship : new String[]{"aether", "nemesis", "tartarus", "chronos"}){
-            assertTrue(Files.isRegularFile(Path.of("assets/sprites/units/" + ship + ".png")), "Missing sprite: " + ship);
-            assertTrue(Files.isRegularFile(Path.of("assets/sprites/units/" + ship + "-heat.png")), "Missing heat sprite: " + ship);
-            assertTrue(Files.isRegularFile(Path.of("assets/sprites/units/" + ship + "-cell.png")), "Missing cell sprite: " + ship);
-        }
-        assertTrue(Files.isRegularFile(Path.of("assets/sprites/units/tartarus-drone.png")));
-        assertTrue(Files.isRegularFile(Path.of("assets/sprites/blocks/orbital-shipyard.png")));
     }
 }

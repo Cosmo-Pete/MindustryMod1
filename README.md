@@ -1,8 +1,8 @@
 # Orbital Rail-Fortress
 
-A Mindustry (v160+) Java mod that adds a faction of white-gold super-heavy siege tanks that anchor themselves into the ground to fire, plus two animated factories that build them. Works on desktop and Android.
+A Mindustry (v160+) Java mod that adds super-heavy anchoring siege tanks, flying orbital warships, and three animated assembly complexes. Works on desktop and Android.
 
-## Units
+## Siege Tanks
 
 | Unit | Tier | Highlights |
 |---|---|---|
@@ -12,29 +12,39 @@ A Mindustry (v160+) Java mod that adds a faction of white-gold super-heavy siege
 | **Valkyrie Missile Citadel** | T10 | 8 legs; missile hatches slide open when anchored and 72 cells launch a swarm of 72 missiles, one per cell (cells go dark as they fire and relight while reloading); player-driven missiles follow the aim point. Traversing piercing centre cannon that also fires while driving. Twin front guns. |
 | **Aurelius Land-Dreadnought** | T11 | 10 outriggers, ~3.6 s to anchor and pack up. Quad artillery locked forward while driving, 4-shell salvos with a heat shockwave once anchored. Twin railguns, missile blocks (62 cells), point defense, repair drones, force field while anchored. |
 
+## Orbital Warships
+
+| Unit | Tier | Highlights |
+|---|---|---|
+| **Aether Mothership** | T10 | Titanium-steel shield flagship with counter-rotating plasma core rings, hexagonal force field, repair & overclock aura, forward EMP plasma cannon, six rotating wing lasers, and four point-defense lasers. |
+| **Nemesis Rail-Cruiser** | T10 | Long-range artillery glass cannon. Aligns its entire hull using turning wing verniers, charges its progressive plasma railgun over 2.0 s across 90 tiles, and vents heat through sliding ribbed radiators while twin wing PD defends the flanks. |
+| **Tartarus Strike Carrier** | T11 | Asymmetric graphite-and-orange siege carrier. Launches capped **Tartarus Strike Drones** from a sequentially lit port runway, fires twin bow rail cannons with sliding cooling plates, and sweeps enemies with an asymmetric starboard turret array and rotating radar. |
+| **Chronos Orbital Dreadnought** | T12 | Flying juggernaut armed with dual 3-cell bow homing torpedo racks, ten rotating broadside heavy cannons, twin wingtip PD, armor plates, shield regeneration, seven orange thrusters, and a massive shockwave detonation. |
+
 ## Blocks
 
-- **Orbital Foundry** (11×11): builds Solaris, Hyperion, Seraphim and Valkyrie. Units are printed layer by layer while a gantry crane and four robot arms weld along the build front; blast doors open to let the finished unit out.
-- **Dreadnought Dock** (13×13): builds the Aurelius.
+- **Orbital Foundry** (11×11): builds Solaris, Hyperion, Seraphim and Valkyrie layer by layer with a gantry crane and IK welding arms.
+- **Dreadnought Dock** (13×13): builds the Aurelius Land-Dreadnought.
+- **Orbital Shipyard** (13×13): cyan-stabilized aerospace drydock that constructs Aether, Nemesis, Tartarus, Chronos, and Tartarus Strike Drones.
 
-Both are researched after the Tetrative Reconstructor (Serpulo).
+Researched from the Tetrative Reconstructor (Serpulo).
 
 ## Controls
 
 When you drive one of the siege tanks yourself, an **Anchor / Drive** button appears on screen (desktop: also the **K** key), showing anchoring/packing progress. Driving locks the main weapon; anchored, the tank cannot move but the main weapon fires when you shoot. When driving the **Seraphim**, a targeting reticle previews the orbital strike impact radius. Works in multiplayer.
 
-In **Sandbox** mode, a collapsible **OF Sandbox** button in the bottom-left corner lets you spawn any of the five tanks (ally or enemy team), heal your units, or clear enemies for testing. You can also play the bundled **Orbital Proving Grounds** map (`Custom Game`) with pre-built factories and ready-to-drive tanks.
+In **Sandbox** mode, a collapsible **OF Sandbox** button in the bottom-left corner opens a compact two-column spawn panel for all tanks and orbital warships (ally or enemy team), plus **Heal Team**, **Clear Enemies**, and **Fill Factories**. You can also play the bundled **Orbital Proving Grounds** map (`Custom Game`).
 
 ## Installing
 
-Download the jar from the latest GitHub Actions run (or a release) and import it in Mindustry: **Mods → Import mod → Import from file**.
+Download `MindustryMod1Desktop.jar` (desktop) or `MindustryMod1.jar` (desktop + Android) from Releases / GitHub Actions and import it in Mindustry: **Mods → Import mod → Import from file**.
 
 ## Building
 
-Requires JDK 17.
+Requires JDK 17+.
 
-- Desktop only: `./gradlew jar` → `build/libs/<name>Desktop.jar`
-- Desktop + Android: install the Android SDK (platform 30 or newer, build-tools 34), set `ANDROID_HOME`, put the build-tools folder on `PATH`, then `./gradlew deploy` → `build/libs/<name>.jar`
+- Desktop only: `./gradlew jar` → `build/libs/MindustryMod1Desktop.jar`
+- Desktop + Android: install the Android SDK (platform 30 or newer, build-tools 34), set `ANDROID_HOME`, put the build-tools folder on `PATH`, then `./gradlew deploy` → `build/libs/MindustryMod1.jar`
 
 GitHub Actions builds the combined jar on every push.
 

@@ -44,6 +44,7 @@ public class OFBlocks{
             );
         }};
         loadDock();
+        loadShipyard();
     }
 
     static void loadDock(){
@@ -62,7 +63,6 @@ public class OFBlocks{
                 ))
             );
         }};
-        loadShipyard();
     }
 
     static void loadShipyard(){
@@ -115,7 +115,7 @@ public class OFBlocks{
             Items.silicon, 50000, Items.thorium, 30000, Items.plastanium, 20000, Items.surgeAlloy, 25000, Items.phaseFabric, 15000
         ));
 
-        TechNode shipyard = new TechNode(foundry, orbitalShipyard, orbitalShipyard.researchRequirements());
+        TechNode shipyard = new TechNode(solaris, orbitalShipyard, orbitalShipyard.researchRequirements());
         new TechNode(shipyard, OFUnitTypes.aether, with(
             Items.silicon, 28000, Items.thorium, 18000, Items.plastanium, 14000, Items.surgeAlloy, 13000, Items.phaseFabric, 8000
         ));

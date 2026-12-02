@@ -17,8 +17,8 @@ import static mindustry.Vars.*;
 
 /**
  * Collapsible on-screen test/spawn panel shown only in Sandbox mode (infiniteResources, singleplayer/host).
- * Allows spawning any of the 5 siege tanks for either the player's team or the enemy wave team, plus quick
- * heal and cleanup actions for combat testing.
+ * Displays a compact two-column spawn grid for all siege tanks and orbital warships on either team,
+ * plus quick heal, cleanup, and Orbital Foundry/Dock/Shipyard factory fill actions.
  */
 public class OFSandboxMenu{
     private static boolean expanded = false;
@@ -82,26 +82,32 @@ public class OFSandboxMenu{
             b.setChecked(spawnEnemy);
         }).row();
 
-        // Spawn button for each of the 5 siege tanks and 4 orbital warships (+ strike drone)
+        // Compact two-column grid inside a bounded ScrollPane so 720p / high UI scales never overflow
         UnitType[] units = {
             OFUnitTypes.solaris,
-            OFUnitTypes.hyperion,
-            OFUnitTypes.seraphim,
-            OFUnitTypes.valkyrie,
-            OFUnitTypes.aurelius,
             OFUnitTypes.aether,
+            OFUnitTypes.hyperion,
             OFUnitTypes.nemesis,
+            OFUnitTypes.seraphim,
             OFUnitTypes.tartarus,
+            OFUnitTypes.valkyrie,
             OFUnitTypes.chronos,
+            OFUnitTypes.aurelius,
             OFUnitTypes.tartarusDrone
         };
-        for(UnitType type : units){
-            body.button(b -> {
-                b.left();
-                b.image(type.uiIcon).scaling(Scaling.fit).size(28f).padRight(6f);
-                b.add(type.localizedName).left().growX();
-            }, Styles.defaultt, () -> spawnTank(type)).height(36f).minWidth(210f).row();
-        }
+        float maxGridH = Core.graphics != null ? Math.max(180f, Math.min(340f, Core.graphics.getHeight() * 0.42f)) : 280f;
+        body.pane(list -> {
+            list.defaults().pad(2f).height(34f).minWidth(175f).growX();
+            for(int i = 0; i < units.length; i++){
+                UnitType type = units[i];
+                var cell = list.button(b -> {
+                    b.left();
+                    b.image(type.uiIcon).scaling(Scaling.fit).size(24f).padRight(5f);
+                    b.add(type.localizedName).left().growX().get().setWrap(false);
+                }, Styles.defaultt, () -> spawnUnit(type));
+                if(i % 2 == 1) cell.row();
+            }
+        }).maxHeight(maxGridH).growX().row();
 
         body.table(actions -> {
             actions.defaults().growX().height(32f).pad(2f);
@@ -118,7 +124,7 @@ public class OFSandboxMenu{
         return playerTeam != Team.crux ? Team.crux : Team.sharded;
     }
 
-    private static void spawnTank(UnitType type){
+    private static void spawnUnit(UnitType type){
         if(!available()) return;
         Unit own = player != null && player.unit() != null && !player.unit().dead ? player.unit() : null;
         float sx = own != null ? own.x : Core.camera.position.x;
@@ -144,7 +150,7 @@ public class OFSandboxMenu{
         return enemy ? Math.max(clear, 40f * 8f) : clear;
     }
 
-    /** Loads every Orbital Foundry / Dreadnought Dock of the player's team with the items for its current unit (or its first). */
+    /** Loads every Orbital Foundry / Dreadnought Dock / Orbital Shipyard of the player's team with items for its active plan. */
     private static void fillFactories(){
         if(!available() || player == null) return;
         Team team = player.team();
@@ -174,6 +180,9 @@ public class OFSandboxMenu{
     private static void clearEnemyUnits(){
         if(!available()) return;
         Team playerTeam = player != null ? player.team() : state.rules.defaultTeam;
-        Groups.unit.each(u -> u.team != playerTeam, Unit::kill);
+        Groups.unit.each(u -> u.team != playerTeam, u -> {
+            mindustry.content.Fx.unitDespawn.at(u.x, u.y, 0f, u);
+            u.remove();
+        });
     }
 }

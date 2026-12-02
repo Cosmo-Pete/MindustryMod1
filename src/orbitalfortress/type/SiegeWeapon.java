@@ -40,6 +40,11 @@ public class SiegeWeapon extends Weapon{
     @Override
     public void addStats(UnitType u, Table t){
         super.addStats(u, t);
+        if(shoot.firstShotDelay > 0f){
+            t.row();
+            t.add("[lightgray]" + Core.bundle.format("orbital-rail-fortress.stat.rail-charge",
+                Strings.autoFixed(shoot.firstShotDelay / 60f, 1)));
+        }
         if(bullet instanceof OrbitalStrikeBulletType strike){
             t.row();
             t.add("[lightgray]" + Core.bundle.format("orbital-rail-fortress.stat.orbital-strike",

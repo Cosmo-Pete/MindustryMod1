@@ -3,6 +3,7 @@ package orbitalfortress.content;
 import arc.graphics.*;
 import arc.math.*;
 import arc.util.*;
+import mindustry.*;
 import mindustry.content.*;
 import mindustry.entities.*;
 import mindustry.entities.abilities.*;
@@ -12,7 +13,6 @@ import mindustry.entities.part.*;
 import mindustry.entities.part.DrawPart.*;
 import mindustry.entities.pattern.*;
 import mindustry.gen.*;
-import mindustry.graphics.*;
 import mindustry.type.*;
 import mindustry.type.weapons.*;
 import orbitalfortress.entities.*;
@@ -28,6 +28,73 @@ public class OFShipTypes{
     private static final Color orangeFlameHot = Color.valueOf("ffe39e");
     private static final Color cyanFlame = Color.valueOf("57dcff");
     private static final Color blueVernier = Color.valueOf("4bb8ff");
+
+    /** Shared point-defense laser turret builder for orbital warships. */
+    private static PointDefenseWeapon createShipPd(String sprite, float wx, float wy, float wShootY,
+                                                   boolean mirrored, float baseReload, float range, Color beamColor){
+        return new PointDefenseWeapon(sprite){{
+            x = wx;
+            y = wy;
+            shootY = wShootY;
+            mirror = mirrored;
+            alternate = false;
+            useAttackRange = false;
+            reload = baseReload; // doubled by UnitType.init() when mirror=true
+            rotateSpeed = 12f;
+            targetInterval = 5f;
+            targetSwitchInterval = 8f;
+            shootSound = Sounds.shootSegment;
+            color = beamColor;
+            bullet = new BulletType(){{
+                shootEffect = Fx.sparkShoot;
+                hitEffect = Fx.pointHit;
+                maxRange = range;
+                damage = 55f;
+            }};
+        }};
+    }
+
+    /** Shared railgun bullet builder for piercing orbital cannons. */
+    private static RailBulletType createShipRailBullet(float rangeLen, float dmg, float pierceRetention,
+                                                       float buildingMult, float shakeAmt, Effect chargeFx){
+        return new RailBulletType(){{
+            length = rangeLen;
+            damage = dmg;
+            pierceDamageFactor = pierceRetention;
+            buildingDamageMultiplier = buildingMult;
+            hitShake = shakeAmt;
+            chargeEffect = chargeFx;
+            shootEffect = Fx.instShoot;
+            hitEffect = Fx.instHit;
+            pierceEffect = Fx.railHit;
+            smokeEffect = Fx.smokeCloud;
+            pointEffect = Fx.instTrail;
+            despawnEffect = Fx.instBomb;
+            pointEffectSpace = 18f;
+        }};
+    }
+
+    /** UnitSpawnAbility capped per carrier so idle carriers do not fill the global team unit cap. */
+    private static class OFCappedSpawnAbility extends UnitSpawnAbility{
+        final int maxPerCarrier;
+
+        OFCappedSpawnAbility(UnitType unit, float spawnTime, float spawnX, float spawnY, int maxPerCarrier){
+            super(unit, spawnTime, spawnX, spawnY);
+            this.maxPerCarrier = maxPerCarrier;
+        }
+
+        @Override
+        public void update(Unit unit){
+            int carriers = Math.max(1, unit.team.data().countType(unit.type));
+            int activeDrones = unit.team.data().countType(this.unit);
+            int maxAllowed = Math.min(Math.max(maxPerCarrier, Vars.state.rules.unitCap / 2), carriers * maxPerCarrier);
+            if(activeDrones >= maxAllowed){
+                timer = Math.min(timer, spawnTime * 0.9f);
+                return;
+            }
+            super.update(unit);
+        }
+    }
 
     public static void load(){
         loadTartarusDrone();
@@ -53,15 +120,16 @@ public class OFShipTypes{
             drawCell = true;
             createScorch = false;
 
-            engineSize = 2.6f;
-            engineOffset = 6.5f;
+            engineSize = 2.4f;
+            engineOffset = 4.2f;
             engineColor = orangeFlame;
             trailLength = 8;
             trailColor = orangeFlame;
 
             weapons.add(new Weapon(){{
-                x = 2.8f;
-                y = 1.5f;
+                x = 1.6f;
+                y = -0.5f;
+                shootY = 1.2f;
                 mirror = true;
                 alternate = true;
                 rotate = false;
@@ -86,7 +154,7 @@ public class OFShipTypes{
         }};
     }
 
-    /** 3. Titanium Mothership: wide shield/support flagship with concentric counter-rotating plasma rings & EMP orb. */
+    /** 3. Titanium Mothership (T10): wide shield/support flagship with concentric plasma rings & EMP orb. */
     private static void loadAether(){
         Color cyanGlow = Color.valueOf("73f2ff");
         Color[] plasmaBeamColors = {
@@ -98,13 +166,13 @@ public class OFShipTypes{
         OFUnitTypes.aether = new OFShipUnitType("aether"){{
             constructor = UnitEntity::create;
             hitSize = 74f;
-            health = 140000f;
-            armor = 42f;
-            speed = 1.25f;
-            rotateSpeed = 1.2f;
-            accel = 0.065f;
+            health = 115000f;
+            armor = 38f;
+            speed = 1.15f;
+            rotateSpeed = 1.15f;
+            accel = 0.06f;
             drag = 0.048f;
-            fogRadius = 56f;
+            fogRadius = 54f;
             immunities.addAll(StatusEffects.electrified, StatusEffects.shocked);
 
             engineSize = 0f;
@@ -116,69 +184,74 @@ public class OFShipTypes{
             shieldNodeY = 8.24f;
             shieldNodeColor = cyanGlow;
 
-            // 8 rear delta-wing cyan plasma thrusters
+            // 8 rear delta-wing cyan plasma thrusters aligned directly with wing trailing nozzles
             for(float[] pos : new float[][]{
-                {28.44f, -33.74f, 3.0f, 13f},
-                {23.38f, -36.47f, 3.3f, 15f},
-                {16.65f, -42.35f, 4.0f, 19f},
-                {10.54f, -44.03f, 4.4f, 22f}
+                {28.44f, -35.80f, 3.0f, 13f},
+                {23.38f, -32.80f, 3.3f, 15f},
+                {16.65f, -42.60f, 4.0f, 19f},
+                {10.54f, -47.20f, 4.4f, 22f}
             }){
                 thrusters.add(new ThrusterSpec(-pos[0], pos[1], pos[2], pos[3], cyanFlame));
                 thrusters.add(new ThrusterSpec(pos[0], pos[1], pos[2], pos[3], cyanFlame));
             }
 
-            // Counter-rotating concentric plasma core rings centered on (0, 0.05)
+            // Counter-rotating concentric plasma core rings centered on (0, 0.05) with hollow rings for high contrast
             parts.add(
                 new HaloPart(){{
                     x = 0f;
                     y = 0.05f;
+                    hollow = true;
                     shapes = 6;
                     sides = 4;
                     radius = 2.6f;
                     radiusTo = 3.2f;
-                    haloRadius = 11.2f;
-                    haloRadiusTo = 12.6f;
+                    stroke = 1.1f;
+                    strokeTo = 1.8f;
+                    haloRadius = 11.4f;
+                    haloRadiusTo = 12.8f;
                     haloRotateSpeed = 0.7f;
                     shapeRotation = 45f;
                     color = cyanFlame;
                     colorTo = Color.white;
-                    progress = PartProgress.warmup;
-                    layerOffset = 0.02f;
-                }},
-                new HaloPart(){{
-                    x = 0f;
-                    y = 0.05f;
-                    shapes = 8;
-                    sides = 3;
-                    radius = 1.8f;
-                    triLength = 3.5f;
-                    triLengthTo = 5.4f;
-                    tri = true;
-                    haloRadius = 7.4f;
-                    haloRotateSpeed = -1.35f;
-                    color = Color.white;
-                    colorTo = cyanGlow;
                     progress = PartProgress.warmup;
                     layerOffset = 0.03f;
                 }},
                 new HaloPart(){{
                     x = 0f;
                     y = 0.05f;
+                    shapes = 8;
+                    sides = 3;
+                    radius = 1.7f;
+                    triLength = 3.2f;
+                    triLengthTo = 5.0f;
+                    tri = true;
+                    haloRadius = 7.4f;
+                    haloRotateSpeed = -1.35f;
+                    color = cyanGlow;
+                    colorTo = Color.white;
+                    progress = PartProgress.warmup;
+                    layerOffset = 0.04f;
+                }},
+                new HaloPart(){{
+                    x = 0f;
+                    y = 0.05f;
+                    hollow = true;
                     shapes = 4;
                     sides = 4;
-                    radius = 2.0f;
+                    radius = 1.9f;
+                    stroke = 1.2f;
                     haloRadius = 4.2f;
                     haloRotateSpeed = 2.1f;
-                    color = cyanGlow;
+                    color = Color.white;
                     progress = PartProgress.time;
                     clampProgress = false;
-                    layerOffset = 0.04f;
+                    layerOffset = 0.05f;
                 }}
             );
 
             abilities.addAll(
-                new ForceFieldAbility(180f, 22f, 28000f, 60f * 8f, 6, 0f),
-                new RepairFieldAbility(350f, 90f, 175f),
+                new ForceFieldAbility(180f, 8f, 15000f, 60f * 8f, 6, 0f),
+                new RepairFieldAbility(220f, 90f, 175f),
                 new StatusFieldAbility(StatusEffects.overclock, 60f * 4f, 60f * 5f, 175f){{
                     color = cyanGlow;
                 }}
@@ -198,13 +271,13 @@ public class OFShipTypes{
                 bullet = new EmpBulletType(){{
                     speed = 4.8f;
                     lifetime = 92f; // ~440 range
-                    damage = 900f;
-                    splashDamage = 650f;
+                    damage = 750f;
+                    splashDamage = 520f;
                     splashDamageRadius = 85f;
                     radius = 95f;
                     timeDuration = 60f * 6f;
-                    powerDamageScl = 1.6f;
-                    powerSclDecrease = 0.3f;
+                    powerDamageScl = 2.2f;
+                    powerSclDecrease = 0.2f;
                     status = StatusEffects.electrified;
                     statusDuration = 60f * 5f;
                     hitPowerEffect = Fx.hitEmpSpark;
@@ -222,7 +295,7 @@ public class OFShipTypes{
                 }};
             }});
 
-            // 2. Three pairs of mirrored wing laser turrets
+            // 2. Three pairs of mirrored wing laser turrets (independent fire, extended length so all 6 engage at AI standoff)
             for(float[] wpos : new float[][]{
                 {12.69f, 23.77f, 44f},
                 {15.85f, 16.42f, 52f},
@@ -233,21 +306,21 @@ public class OFShipTypes{
                     y = wpos[1];
                     shootY = 9f;
                     mirror = true;
-                    alternate = true;
+                    alternate = false; // prevent single-side lockup when one wing acquires out-of-range edges
                     useAttackRange = false;
                     rotate = true;
                     rotateSpeed = 7.5f;
-                    reload = wpos[2] * 0.5f; // mirrored doubles reload
+                    reload = wpos[2] * 0.5f; // doubled to wpos[2] per turret on init
                     recoil = 2.2f;
                     shake = 1.5f;
                     heatColor = cyanGlow;
                     shootSound = Sounds.shootLancer;
-                    bullet = new LaserBulletType(360f){{
+                    bullet = new LaserBulletType(195f){{
                         colors = plasmaBeamColors;
-                        length = 290f;
-                        width = 14f;
+                        length = 390f;
+                        width = 13f;
                         lifetime = 16f;
-                        sideLength = 24f;
+                        sideLength = 22f;
                         sideWidth = 0.7f;
                         status = StatusEffects.shocked;
                         statusDuration = 60f * 2f;
@@ -258,35 +331,12 @@ public class OFShipTypes{
             }
 
             // 3. Two pairs of mirrored point-defense turrets on inner/outer wings
-            for(float[] pdpos : new float[][]{
-                {16.28f, 0.89f},
-                {43.24f, -27.44f}
-            }){
-                weapons.add(new PointDefenseWeapon("orbital-rail-fortress-aether-pd"){{
-                    x = pdpos[0];
-                    y = pdpos[1];
-                    shootY = 8f;
-                    mirror = true;
-                    alternate = false;
-                    useAttackRange = false;
-                    reload = 5f;
-                    rotateSpeed = 12f;
-                    targetInterval = 5f;
-                    targetSwitchInterval = 8f;
-                    shootSound = Sounds.shootSegment;
-                    color = cyanGlow;
-                    bullet = new BulletType(){{
-                        shootEffect = Fx.sparkShoot;
-                        hitEffect = Fx.pointHit;
-                        maxRange = 200f;
-                        damage = 55f;
-                    }};
-                }});
-            }
+            weapons.add(createShipPd("orbital-rail-fortress-aether-pd", 16.28f, 0.89f, 8f, true, 5f, 200f, cyanGlow));
+            weapons.add(createShipPd("orbital-rail-fortress-aether-pd", 43.24f, -27.44f, 8f, true, 5f, 200f, cyanGlow));
         }};
     }
 
-    /** 4. Giant Railgun Sniper (Glass Cannon): extreme range, 2.4s barrel charge & cooling radiator vents. */
+    /** 4. Giant Railgun Sniper (Glass Cannon T10): extreme range, 2.0s progressive barrel charge & cooling radiator vents. */
     private static void loadNemesis(){
         Color blueGlow = Color.valueOf("73dcff");
         Color radHeat = Color.valueOf("ff8c38");
@@ -294,12 +344,12 @@ public class OFShipTypes{
         OFUnitTypes.nemesis = new OFShipUnitType("nemesis"){{
             constructor = UnitEntity::create;
             hitSize = 58f;
-            health = 48000f;
+            health = 52000f;
             armor = 18f;
             speed = 1.0f;
-            rotateSpeed = 0.48f; // slow hull traverse forces careful positioning
-            accel = 0.05f;
-            drag = 0.04f;
+            rotateSpeed = 0.85f;
+            accel = 0.055f;
+            drag = 0.042f;
             fogRadius = 72f;
             faceTarget = true;
             immunities.addAll(StatusEffects.electrified, StatusEffects.shocked);
@@ -311,27 +361,27 @@ public class OFShipTypes{
             hasRailChargeChannel = true;
             railStartY = -12.96f;
             railEndY = 42.64f;
-            railWidth = 2.4f;
+            railWidth = 1.45f;
             railChargeColor = blueGlow;
-            ventX = 11.83f;
+            ventX = 11.5f;
             ventY = -3.7f;
 
-            // 2 massive rear main drives + center boost + 4 turning verniers
+            // 2 massive rear main drives + center boost + 4 turning verniers (exact symmetric X)
             thrusters.add(new ThrusterSpec(-8.15f, -47.82f, 4.6f, 24f, blueVernier));
             thrusters.add(new ThrusterSpec(8.15f, -47.82f, 4.6f, 24f, blueVernier));
             thrusters.add(new ThrusterSpec(0f, -43.19f, 3.4f, 16f, cyanFlame));
-            thrusters.add(new ThrusterSpec(-16.01f, -43.19f, 1.9f, 10f, blueVernier, Color.white, -1));
-            thrusters.add(new ThrusterSpec(-14.03f, -43.85f, 1.9f, 10f, blueVernier, Color.white, -1));
-            thrusters.add(new ThrusterSpec(14.14f, -43.85f, 1.9f, 10f, blueVernier, Color.white, 1));
-            thrusters.add(new ThrusterSpec(16.12f, -43.19f, 1.9f, 10f, blueVernier, Color.white, 1));
+            thrusters.add(new ThrusterSpec(-16.06f, -43.19f, 1.9f, 10f, blueVernier, Color.white, -1));
+            thrusters.add(new ThrusterSpec(-14.08f, -43.85f, 1.9f, 10f, blueVernier, Color.white, -1));
+            thrusters.add(new ThrusterSpec(14.08f, -43.85f, 1.9f, 10f, blueVernier, Color.white, 1));
+            thrusters.add(new ThrusterSpec(16.06f, -43.19f, 1.9f, 10f, blueVernier, Color.white, 1));
 
-            // Ribbed radiators slide outward & glow hot during recoil (weapon[0]) + contracting muzzle ring on charge
+            // Ribbed radiators slide cleanly along recessed bay; idle muzzle ring starts invisible (Color.clear)
             parts.add(
                 new RegionPart("-radiator"){{
-                    x = -11.83f;
+                    x = -11.5f;
                     y = -3.7f;
                     mirror = true;
-                    moveX = -4.2f;
+                    moveX = -2.6f;
                     progress = PartProgress.recoil;
                     heatProgress = PartProgress.heat;
                     heatColor = radHeat;
@@ -342,12 +392,12 @@ public class OFShipTypes{
                     y = 42.64f;
                     circle = true;
                     hollow = true;
-                    radius = 13f;
+                    radius = 12f;
                     radiusTo = 1.6f;
-                    stroke = 0.35f;
+                    stroke = 0.0f;
                     strokeTo = 2.2f;
-                    color = blueVernier;
-                    colorTo = Color.white;
+                    color = Color.clear;
+                    colorTo = blueGlow;
                     progress = PartProgress.charge;
                     layerOffset = 0.05f;
                 }}
@@ -363,60 +413,27 @@ public class OFShipTypes{
                 shootY = 42.64f;
                 mirror = false;
                 rotate = false;
-                reload = 60f * 9f; // 9 s reload
+                reload = 60f * 7f; // 7 s reload -> ~2,071 sniper burst DPS able to threaten shields
                 shoot = new ShootPattern(){{
-                    firstShotDelay = 60f * 2.4f; // 2.4 s progressive barrel charge
+                    firstShotDelay = 60f * 2.0f; // 2.0 s progressive barrel charge
                 }};
-                shootCone = 2.5f;
+                shootCone = 6f;
                 recoil = 8f;
                 recoilPow = 2.2f;
                 recoilTime = 90f;
                 shake = 16f;
                 heatColor = Color.white;
-                chargeSound = Sounds.chargeVela;
+                chargeSound = OFSounds.charge;
                 shootSound = Sounds.shootConquer;
-                bullet = new RailBulletType(){{
-                    length = 720f; // 90 tiles range across the map
-                    damage = 9500f;
-                    pierceDamageFactor = 0.85f;
-                    buildingDamageMultiplier = 0.7f;
-                    hitShake = 12f;
-                    chargeEffect = Fx.lancerLaserCharge;
-                    shootEffect = Fx.instShoot;
-                    hitEffect = Fx.instHit;
-                    pierceEffect = Fx.railHit;
-                    smokeEffect = Fx.smokeCloud;
-                    pointEffect = Fx.instTrail;
-                    despawnEffect = Fx.instBomb;
-                    pointEffectSpace = 18f;
-                }};
+                bullet = createShipRailBullet(720f, 14500f, 0.85f, 0.85f, 12f, Fx.lancerLaserCharge);
             }});
 
             // 2. Wing twin PD turrets protecting the glass cannon against interceptors/missiles
-            weapons.add(new PointDefenseWeapon("orbital-rail-fortress-nemesis-pd"){{
-                x = 22.29f;
-                y = -29.07f;
-                shootY = 7.5f;
-                mirror = true;
-                alternate = false;
-                useAttackRange = false;
-                reload = 5f;
-                rotateSpeed = 11f;
-                targetInterval = 5f;
-                targetSwitchInterval = 8f;
-                shootSound = Sounds.shootSegment;
-                color = blueGlow;
-                bullet = new BulletType(){{
-                    shootEffect = Fx.sparkShoot;
-                    hitEffect = Fx.pointHit;
-                    maxRange = 175f;
-                    damage = 45f;
-                }};
-            }});
+            weapons.add(createShipPd("orbital-rail-fortress-nemesis-pd", 22.29f, -29.07f, 7.5f, true, 5f, 185f, blueGlow));
         }};
     }
 
-    /** 2. Erekir Strike Carrier: asymmetric starboard gun battery, twin bow railguns, left landing runway spawning drones. */
+    /** 2. Erekir Strike Carrier (T11): asymmetric starboard gun battery, twin bow railguns, left landing runway spawning drones. */
     private static void loadTartarus(){
         Color heatOrange = Color.valueOf("ff6a00");
 
@@ -443,18 +460,18 @@ public class OFShipTypes{
 
             hasRunwayLights = true;
             runwayX = -14.86f;
-            runwayHalfWidth = 3.8f;
+            runwayHalfWidth = 2.5f; // matches runway deck curbs
             runwayYStart = -26.2f;
             runwayYEnd = 3.5f;
             runwayLightCount = 8;
 
-            // 4 rear Erekir thrusters
-            thrusters.add(new ThrusterSpec(-14.31f, -46.25f, 3.8f, 18f, orangeFlame, orangeFlameHot, 0));
-            thrusters.add(new ThrusterSpec(14.36f, -46.25f, 3.8f, 18f, orangeFlame, orangeFlameHot, 0));
-            thrusters.add(new ThrusterSpec(-7.68f, -49.11f, 4.6f, 23f, orangeFlame, orangeFlameHot, 0));
-            thrusters.add(new ThrusterSpec(7.79f, -49.11f, 4.6f, 23f, orangeFlame, orangeFlameHot, 0));
+            // 4 rear Erekir thrusters (exact symmetric X)
+            thrusters.add(new ThrusterSpec(-14.34f, -46.25f, 3.8f, 18f, orangeFlame, orangeFlameHot, 0));
+            thrusters.add(new ThrusterSpec(14.34f, -46.25f, 3.8f, 18f, orangeFlame, orangeFlameHot, 0));
+            thrusters.add(new ThrusterSpec(-7.74f, -49.11f, 4.6f, 23f, orangeFlame, orangeFlameHot, 0));
+            thrusters.add(new ThrusterSpec(7.74f, -49.11f, 4.6f, 23f, orangeFlame, orangeFlameHot, 0));
 
-            // Bow railgun sliding cooling plates & glowing orange charge coils (linked to weapon[0] = twin railguns)
+            // Bow railgun sliding cooling plates (with -heat sprite) & glowing orange charge coils (linked to weapon[0])
             parts.add(
                 new RegionPart("-railplate"){{
                     x = -9.1f;
@@ -483,12 +500,12 @@ public class OFShipTypes{
                 }}
             );
 
-            // Left landing runway periodically launches custom strike drones
-            abilities.add(new UnitSpawnAbility(OFUnitTypes.tartarusDrone, 60f * 10f, -14.86f, -1.93f){{
+            // Left landing runway launches capped strike drones without starving team factories
+            abilities.add(new OFCappedSpawnAbility(OFUnitTypes.tartarusDrone, 60f * 10f, -14.86f, -1.93f, 4){{
                 spawnEffect = new MultiEffect(Fx.spawn, Fx.smokeCloud);
             }});
 
-            // 1. Twin Bow Railguns (weapon[0], mirror=true -> halved reload base so actual is 3.7s)
+            // 1. Twin Bow Railguns (weapon[0], mirror=true -> 220f actual reload = 3.67s)
             weapons.add(new Weapon(){{
                 x = 6.79f;
                 y = 38f;
@@ -496,7 +513,7 @@ public class OFShipTypes{
                 mirror = true;
                 alternate = false;
                 rotate = false;
-                reload = 110f; // 220f actual after UnitType.init mirroring
+                reload = 110f;
                 shoot = new ShootPattern(){{
                     firstShotDelay = 55f;
                 }};
@@ -505,23 +522,10 @@ public class OFShipTypes{
                 shake = 5f;
                 heatColor = heatOrange;
                 shootSound = Sounds.shootConquer;
-                bullet = new RailBulletType(){{
-                    length = 540f;
-                    damage = 2400f;
-                    pierceDamageFactor = 0.72f;
-                    buildingDamageMultiplier = 0.6f;
-                    hitShake = 5f;
-                    chargeEffect = Fx.shootBigColor;
-                    shootEffect = Fx.instShoot;
-                    hitEffect = Fx.instHit;
-                    pierceEffect = Fx.railHit;
-                    pointEffect = Fx.instTrail;
-                    despawnEffect = Fx.instBomb;
-                    pointEffectSpace = 20f;
-                }};
+                bullet = createShipRailBullet(540f, 2400f, 0.72f, 0.6f, 5f, Fx.shootBigColor);
             }});
 
-            // 2. Asymmetric starboard heavy turret (mirror=false, rotate=true)
+            // 2. Asymmetric starboard heavy turret (mirror=false, range 484u > 429u AI standoff)
             weapons.add(new Weapon("orbital-rail-fortress-tartarus-turret"){{
                 x = 11.1f;
                 y = -16.26f;
@@ -534,8 +538,8 @@ public class OFShipTypes{
                 recoil = 2.4f;
                 heatColor = heatOrange;
                 shootSound = Sounds.shootArtillerySmall;
-                bullet = new BasicBulletType(10f, 380f){{
-                    lifetime = 38f;
+                bullet = new BasicBulletType(11f, 380f){{
+                    lifetime = 44f; // 484 range covers 429 AI standoff
                     width = 10f;
                     height = 16f;
                     pierce = true;
@@ -549,7 +553,7 @@ public class OFShipTypes{
                 }};
             }});
 
-            // 3. Asymmetric starboard & centerline PD/autocannon array (mirror=false)
+            // 3. Asymmetric starboard & centerline PD/autocannon array (mirror=false, range 456u > 429u standoff)
             for(float[] pos : new float[][]{
                 {0.0f, 14.83f},
                 {10.0f, 1.6f},
@@ -569,8 +573,8 @@ public class OFShipTypes{
                     recoil = 1.6f;
                     heatColor = heatOrange;
                     shootSound = Sounds.shootSpectre;
-                    bullet = new BasicBulletType(11f, 95f){{
-                        lifetime = 30f;
+                    bullet = new BasicBulletType(12f, 95f){{
+                        lifetime = 38f; // 456 range covers 429 AI standoff
                         width = 6f;
                         height = 11f;
                         frontColor = Color.white;
@@ -583,30 +587,11 @@ public class OFShipTypes{
             }
 
             // Starboard rear point-defense turret
-            weapons.add(new PointDefenseWeapon("orbital-rail-fortress-tartarus-pd"){{
-                x = 24.14f;
-                y = -34.56f;
-                mirror = false;
-                useAttackRange = false;
-                rotate = true;
-                rotateSpeed = 12f;
-                reload = 6f;
-                shootY = 7f;
-                targetInterval = 5f;
-                targetSwitchInterval = 8f;
-                shootSound = Sounds.shootSegment;
-                color = orangeFlame;
-                bullet = new BulletType(){{
-                    shootEffect = Fx.sparkShoot;
-                    hitEffect = Fx.pointHit;
-                    maxRange = 180f;
-                    damage = 50f;
-                }};
-            }});
+            weapons.add(createShipPd("orbital-rail-fortress-tartarus-pd", 24.14f, -34.56f, 7f, false, 6f, 185f, orangeFlame));
         }};
     }
 
-    /** 1. Serpulo Dreadnought (T12): massive slow heavy fortress with bow missile pods, 5 broadside turret pairs, cyan reactor, 7 thrusters. */
+    /** 1. Serpulo Dreadnought (T12): massive flagship with 2x3 bow torpedo racks, 5 broadside turret pairs, cyan reactor, 7 thrusters. */
     private static void loadChronos(){
         Color coreCyan = Color.valueOf("66e8ff");
         Color muzzleGold = Color.valueOf("ffbf40");
@@ -630,15 +615,15 @@ public class OFShipTypes{
             heatPulseBase = 0.48f;
             heatPulseAmp = 0.34f;
 
-            // 7 rear orange thrusters measured directly from chronos.png
+            // 7 rear orange thrusters (exact symmetric X)
             for(float[] tpos : new float[][]{
-                {-18.41f, -45.63f, 3.6f, 16f},
-                {-11.82f, -48.05f, 4.5f, 22f},
-                {-7.20f, -45.41f, 3.6f, 16f},
+                {-18.46f, -45.63f, 3.6f, 16f},
+                {-11.88f, -48.05f, 4.5f, 22f},
+                {-7.25f, -45.41f, 3.6f, 16f},
                 {0.0f, -42.55f, 4.0f, 18f},
-                {7.31f, -45.41f, 3.6f, 16f},
-                {11.93f, -48.05f, 4.5f, 22f},
-                {18.52f, -45.63f, 3.6f, 16f}
+                {7.25f, -45.41f, 3.6f, 16f},
+                {11.88f, -48.05f, 4.5f, 22f},
+                {18.46f, -45.63f, 3.6f, 16f}
             }){
                 thrusters.add(new ThrusterSpec(tpos[0], tpos[1], tpos[2], tpos[3], orangeFlame, orangeFlameHot, 0));
             }
@@ -666,7 +651,7 @@ public class OFShipTypes{
                 }}
             );
 
-            // Rotating HaloPart rings & pulsing core lens around (0, -12.43) + 4 side cell pulse nodes
+            // Rotating HaloPart rings & pulsing core lens around (0, -12.43) + 3 actual cyan side cell nodes
             parts.add(
                 new RegionPart("-core-glow"){{
                     x = 0f;
@@ -708,7 +693,7 @@ public class OFShipTypes{
                 }}
             );
             for(float[] cellPos : new float[][]{
-                {0f, -4.51f}, {0f, -20.34f}, {-7.97f, -12.43f}, {7.97f, -12.43f}
+                {0f, -20.34f}, {-7.97f, -12.43f}, {7.97f, -12.43f}
             }){
                 parts.add(new ShapePart(){{
                     x = cellPos[0];
@@ -732,32 +717,32 @@ public class OFShipTypes{
                     healthMultiplier = 0.28f;
                     color = coreCyan;
                 }},
-                new ShieldRegenFieldAbility(420f, 22000f, 90f, 120f)
+                new ShieldRegenFieldAbility(420f, 22000f, 90f, 180f)
             );
 
-            // 1. Primary 2x4 Bow Homing Missile Racks (exact 8 warhead coordinates)
+            // 1. Primary 2x3 Bow Homing Torpedo Racks (6 warheads matching chronos.png bays, shootY=0)
             weapons.add(new MissilePodWeapon(){{
-                x = 8.08f;
-                y = 32.44f;
+                x = 8.88f;
+                y = 32.0f;
+                shootY = 0f;
                 mirror = true;
                 alternate = false;
                 rotate = false;
                 shootCone = 360f;
-                reload = 90f; // 3 s actual after mirroring
+                reload = 75f; // 2.5 s actual after mirroring
                 inaccuracy = 16f;
                 velocityRnd = 0.15f;
                 shootSound = OFSounds.missile;
                 shoot.shotDelay = 4f;
-                cellRadius = 0.9f;
+                cellRadius = 0.95f;
                 cells = new float[]{
-                    -2.64f, 0f,
-                    -0.88f, 0f,
-                    0.88f, 0f,
-                    2.64f, 0f
+                    -2.0f, 0f,
+                    0.0f, 0f,
+                    2.0f, 0f
                 };
-                bullet = new GuidedMissileBulletType(4.1f, 95f){{
+                bullet = new GuidedMissileBulletType(4.1f, 115f){{
                     lifetime = 115f; // ~470 range
-                    splashDamage = 85f;
+                    splashDamage = 95f;
                     splashDamageRadius = 26f;
                     homingPower = 0.09f;
                     homingRange = 280f;
@@ -776,7 +761,7 @@ public class OFShipTypes{
                 }};
             }});
 
-            // 2. Five pairs of rotating broadside heavy twin cannons (mirror=true, rotate=true)
+            // 2. Five pairs of rotating broadside heavy twin cannons (independent fire, full direct + splash impact)
             for(float[] tpos : new float[][]{
                 {12.81f, 19.24f, 14f},
                 {13.69f, 11.66f, 16f},
@@ -789,21 +774,19 @@ public class OFShipTypes{
                     y = tpos[1];
                     shootY = 7.5f;
                     mirror = true;
-                    alternate = true;
+                    alternate = false; // prevent single-side lockup on wide dreadnought hull
                     useAttackRange = false;
                     rotate = true;
                     rotateSpeed = 5.2f;
-                    reload = tpos[2]; // 28-44 ticks actual
+                    reload = tpos[2] * 0.7f; // doubled on init -> ~20-31t independent fire per side
                     recoil = 2.8f;
                     shake = 1.5f;
                     heatColor = muzzleGold;
                     shootSound = Sounds.shootArtillery;
-                    bullet = new FlakBulletType(8.5f, 140f){{
-                        lifetime = 44f; // ~374 range
+                    bullet = new BasicBulletType(11f, 145f){{
+                        lifetime = 42f; // 462 range so even rear pairs reach past 374 AI standoff
                         splashDamage = 135f;
                         splashDamageRadius = 30f;
-                        explodeRange = 24f;
-                        collidesGround = true;
                         width = 8f;
                         height = 14f;
                         frontColor = Color.white;
@@ -817,26 +800,7 @@ public class OFShipTypes{
             }
 
             // 3. Wingtip twin PD turrets
-            weapons.add(new PointDefenseWeapon("orbital-rail-fortress-chronos-pd"){{
-                x = 27.32f;
-                y = -28.04f;
-                shootY = 7.5f;
-                mirror = true;
-                alternate = false;
-                useAttackRange = false;
-                reload = 4.5f;
-                rotateSpeed = 12f;
-                targetInterval = 5f;
-                targetSwitchInterval = 8f;
-                shootSound = Sounds.shootSegment;
-                color = coreCyan;
-                bullet = new BulletType(){{
-                    shootEffect = Fx.sparkShoot;
-                    hitEffect = Fx.pointHit;
-                    maxRange = 200f;
-                    damage = 55f;
-                }};
-            }});
+            weapons.add(createShipPd("orbital-rail-fortress-chronos-pd", 27.32f, -28.04f, 7.5f, true, 4.5f, 200f, coreCyan));
         }};
     }
 }

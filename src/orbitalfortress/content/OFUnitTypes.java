@@ -297,11 +297,11 @@ public class OFUnitTypes{
                 x = 27.2f;
                 y = -5.2f;
                 mirror = true;
-                alternate = true;
+                alternate = false;
                 useAttackRange = false;
                 rotate = true;
                 rotateSpeed = 2.5f;
-                reload = 40f;
+                reload = 30f; // doubled to 60f on mirror; independent side fire prevents lockups
                 recoil = 2f;
                 shootY = 0f;
                 heatColor = Color.valueOf("ff4a1f");
@@ -492,6 +492,7 @@ public class OFUnitTypes{
             weapons.add(new MissilePodWeapon(){{
                 x = 0f;
                 y = 0f;
+                shootY = 0f;
                 mirror = false;
                 rotate = false;
                 shootCone = 360f;
@@ -699,10 +700,11 @@ public class OFUnitTypes{
                 x = 34.1f;
                 y = 38.8f;
                 mirror = true;
+                alternate = false;
                 useAttackRange = false;
                 rotate = true;
                 rotateSpeed = 3f;
-                reload = 90f;
+                reload = 45f; // doubled to 90f per side; independent targeting prevents wide-beam lockups
                 shootY = 7.4f;
                 recoil = 2f;
                 shake = 2f;
@@ -733,6 +735,7 @@ public class OFUnitTypes{
                 weapons.add(new MissilePodWeapon(){{
                     x = isRear ? 31.0f : 35.3f;
                     y = isRear ? -19.3f : 1.3f;
+                    shootY = 0f;
                     mirror = true;
                     alternate = false;
                     useAttackRange = false;
@@ -793,7 +796,8 @@ public class OFUnitTypes{
 
             // 4. Point defense: the two rear turrets shoot down incoming missiles and mortar shells (2 lasers each).
             for(int i = 0; i < 2; i++){
-                float offset = i * 1.5f, sx = i == 0 ? -1.5f : 1.5f;
+                float sx = i == 0 ? -1.5f : 1.5f;
+                float pdReload = 4f + i * 0.75f;
                 weapons.add(new PointDefenseWeapon("orbital-rail-fortress-aurelius-defense"){{
                     x = 33.7f;
                     y = -38.6f;
@@ -802,7 +806,7 @@ public class OFUnitTypes{
                     alternate = false;
                     useAttackRange = false;
                     shootY = 6.4f;
-                    reload = 4f + offset * 0.5f; // UnitType.init() doubles reload for mirrored weapons
+                    reload = pdReload; // UnitType.init() doubles reload for mirrored weapons
                     targetInterval = 6f;
                     targetSwitchInterval = 10f;
                     shootSound = Sounds.shootSegment;
