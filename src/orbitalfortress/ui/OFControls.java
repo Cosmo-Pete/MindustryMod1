@@ -91,7 +91,10 @@ public class OFControls{
         if(content == null) return null;
         int split = content.indexOf(':');
         if(split <= 0) return null;
+        String mode = content.substring(split + 1);
+        if(!"0".equals(mode) && !"1".equals(mode)) return null;
         int id = Strings.parseInt(content.substring(0, split), -1);
+        if(id < 0 || Groups.unit == null) return null;
         Unit unit = Groups.unit.getByID(id);
         return unit != null && unit.type instanceof SiegeTankUnitType ? unit : null;
     }

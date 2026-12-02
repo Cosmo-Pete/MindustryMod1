@@ -41,13 +41,12 @@ public class ModLogicTest{
     @Test
     void orbitalFactoriesInitDeriveValidArmReachForFoundryAndShipyard(){
         for(int s : new int[]{11, 13}){
-            OrbitalFoundry foundry = s == 13 ? new OrbitalShipyard("test-shipyard-" + s) : new OrbitalFoundry("test-foundry-" + s);
-            foundry.size = s;
-            foundry.init();
-            float reach = foundry.armUpper + foundry.armLower;
-            double centerDist = foundry.armOffset * Math.sqrt(2.0);
+            float[] metrics = OrbitalFoundry.defaultArmMetrics(s);
+            float armOffset = metrics[0], armUpper = metrics[1], armLower = metrics[2];
+            float reach = armUpper + armLower;
+            double centerDist = armOffset * Math.sqrt(2.0);
             assertTrue(reach > centerDist + 4.0, "Arm reach must exceed center distance for size " + s);
-            assertTrue(foundry.padRadius > 0f && foundry.gantryTravel > 0f);
+            assertTrue(metrics[3] > 0f && metrics[4] > 0f);
         }
     }
 

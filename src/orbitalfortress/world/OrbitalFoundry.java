@@ -71,19 +71,32 @@ public class OrbitalFoundry extends UnitFactory{
         createSoundVolume = 1f;
     }
 
-    @Override
-    public void init(){
+    /** Computes default size-dependent layout offsets: [armOffset, armUpper, armLower, gantryTravel, padRadius]. */
+    public static float[] defaultArmMetrics(int blockSize){
+        float half = blockSize * 4f;
+        float armOffset = half - 24f;
+        return new float[]{armOffset, armOffset * 1.15f, armOffset * 0.95f, half - 18f, 20f * blockSize / 11f};
+    }
+
+    /** Derives size-dependent gantry, tower, blast-door, and IK arm offsets when left at -1. */
+    public void deriveLayout(){
         float half = size * 4f; // half the block size in world units
+        float[] metrics = defaultArmMetrics(size);
         if(towerOffset < 0) towerOffset = half - 12f;
         if(beaconOffset < 0) beaconOffset = half - 2.5f;
-        if(armOffset < 0) armOffset = half - 24f;
-        if(armUpper < 0) armUpper = armOffset * 1.15f;
-        if(armLower < 0) armLower = armOffset * 0.95f;
+        if(armOffset < 0) armOffset = metrics[0];
+        if(armUpper < 0) armUpper = metrics[1];
+        if(armLower < 0) armLower = metrics[2];
         if(doorDepth < 0) doorDepth = half - 5.9f;
-        if(gantryTravel < 0) gantryTravel = half - 18f;
+        if(gantryTravel < 0) gantryTravel = metrics[3];
         if(trolleyTravel < 0) trolleyTravel = half - 24f;
         if(ventOut < 0) ventOut = half - 8f;
-        if(padRadius < 0) padRadius = 20f * size / 11f;
+        if(padRadius < 0) padRadius = metrics[4];
+    }
+
+    @Override
+    public void init(){
+        deriveLayout();
         super.init();
     }
 
