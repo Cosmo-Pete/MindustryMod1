@@ -14,6 +14,8 @@ import static mindustry.type.ItemStack.*;
 public class OFBlocks{
     /** 11x11 factory that builds the faction's siege tanks. Sprites: assets/sprites/blocks/orbital-foundry*.png */
     public static Block orbitalFoundry;
+    /** 13x13 dock for the T11 Aurelius. Sprites: assets/sprites/blocks/dreadnought-dock*.png */
+    public static Block dreadnoughtDock;
 
     public static void load(){
         orbitalFoundry = new OrbitalFoundry("orbital-foundry"){{
@@ -29,6 +31,29 @@ public class OFBlocks{
                 )),
                 new UnitPlan(OFUnitTypes.hyperion, 60f * 60f * 4f, with(
                     Items.silicon, 2500, Items.thorium, 1500, Items.plastanium, 1000, Items.surgeAlloy, 1200, Items.phaseFabric, 600
+                )),
+                new UnitPlan(OFUnitTypes.seraphim, 60f * 60f * 4f, with(
+                    Items.silicon, 2400, Items.thorium, 1600, Items.plastanium, 900, Items.surgeAlloy, 1300, Items.phaseFabric, 500
+                )),
+                new UnitPlan(OFUnitTypes.valkyrie, 60f * 60f * 4f, with(
+                    Items.silicon, 2600, Items.thorium, 1400, Items.plastanium, 1100, Items.surgeAlloy, 1100, Items.phaseFabric, 500
+                ))
+            );
+        }};
+        loadDock();
+    }
+
+    static void loadDock(){
+        dreadnoughtDock = new OrbitalFoundry("dreadnought-dock"){{
+            requirements(Category.units, with(
+                Items.silicon, 6000, Items.thorium, 4000, Items.plastanium, 2500,
+                Items.surgeAlloy, 3000, Items.phaseFabric, 2000
+            ));
+            size = 13;
+            consumePower(70f);
+            plans = Seq.with(
+                new UnitPlan(OFUnitTypes.aurelius, 60f * 60f * 8f, with(
+                    Items.silicon, 5000, Items.thorium, 3500, Items.plastanium, 2500, Items.surgeAlloy, 3000, Items.phaseFabric, 1500
                 ))
             );
         }};
@@ -43,8 +68,15 @@ public class OFBlocks{
         TechNode solaris = new TechNode(foundry, OFUnitTypes.solaris, with(
             Items.silicon, 12000, Items.thorium, 8000, Items.plastanium, 6000, Items.surgeAlloy, 5000
         ));
-        new TechNode(solaris, OFUnitTypes.hyperion, with(
-            Items.silicon, 25000, Items.thorium, 15000, Items.plastanium, 10000, Items.surgeAlloy, 12000, Items.phaseFabric, 6000
+        TechNode t10 = solaris;
+        for(var unit : new mindustry.type.UnitType[]{OFUnitTypes.hyperion, OFUnitTypes.seraphim, OFUnitTypes.valkyrie}){
+            new TechNode(t10, unit, with(
+                Items.silicon, 25000, Items.thorium, 15000, Items.plastanium, 10000, Items.surgeAlloy, 12000, Items.phaseFabric, 6000
+            ));
+        }
+        TechNode dock = new TechNode(foundry, dreadnoughtDock, dreadnoughtDock.researchRequirements());
+        new TechNode(dock, OFUnitTypes.aurelius, with(
+            Items.silicon, 50000, Items.thorium, 30000, Items.plastanium, 20000, Items.surgeAlloy, 25000, Items.phaseFabric, 15000
         ));
     }
 }

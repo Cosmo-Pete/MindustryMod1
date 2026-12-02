@@ -17,9 +17,12 @@ import java.util.*;
 import static mindustry.Vars.*;
 
 /**
- * A tank that anchors itself before firing its main weapon (weapon index 0).
+ * A tank that anchors itself before firing its main weapon (weapon index 0, normally a {@link SiegeWeapon}).
  * <ul>
- *     <li>While the main weapon warms up, charges or fires, the tank cannot move.</li>
+ *     <li>While the main weapon warms up, charges or fires, the tank cannot move. Under AI control it anchors on its
+ *     own when a target is in range; a player switches between driving and anchored mode (see OFControls).</li>
+ *     <li>Optional: main turret locked forward while driving ({@link #lockMainForward}), force field only while
+ *     anchored ({@link AnchoredForceFieldAbility}), shockwave after the beam or after every salvo, steam from vents.</li>
  *     <li>While the main weapon's continuous bullet is active, lightning arcs out of the anchors
  *     and fires are left along the beam.</li>
  *     <li>When the beam ends, the anchors vent a shockwave that knocks back, damages and slows nearby enemies.</li>
@@ -31,8 +34,26 @@ public class SiegeTankUnitType extends OFTankUnitType{
     public Vec2[] anchorFeet = {};
     /** Distance along the main weapon's barrel (from its mount) where the charge glow sits. */
     public float reactorY = 0f;
-    /** Hull turn speed (degrees/tick) while anchored. */
+    /** Hull turn speed (degrees/tick) while anchored (0 = the hull does not turn; the turret aims). */
     public float anchoredTurnSpeed = 0.4f;
+    /** Draw a glow at the main weapon's muzzle (idle breathing, grows with the charge, full while a beam fires). */
+    public boolean reactorGlow = true;
+    /** Hold the main turret pointing forward while driving. */
+    public boolean lockMainForward = false;
+    /** When to release the shockwave: when a continuous beam ends, and/or after every main-weapon salvo. */
+    public boolean shockwaveOnBeamEnd = true, shockwaveOnSalvo = false;
+    /** Ticks after the first shot of a salvo until its shockwave (lets the whole salvo leave the barrels first). */
+    public float salvoShockwaveDelay = 30f;
+    /** Steam vents (world units, x right / y forward; mirrored) that puff after every main-weapon shot. */
+    public Vec2[] shotVents = {};
+
+    public Effect ventSteamEffect = new Effect(60f, e -> {
+        Draw.color(Color.white, Color.lightGray, e.fin());
+        Draw.alpha(0.55f * e.fout());
+        Angles.randLenVectors(e.id, 4, 2f + e.finpow() * 12f, e.rotation, 30f, (x, y) ->
+            Fill.circle(e.x + x, e.y + y, 1.4f + e.fin() * 3.6f));
+        Draw.reset();
+    });
 
     public Color energyColor = Color.valueOf("ffd37f");
     public Color lightningColor = Color.valueOf("c9f0ff");
@@ -73,12 +94,20 @@ public class SiegeTankUnitType extends OFTankUnitType{
     public boolean isAnchored(Unit unit){
         if(unit.mounts.length == 0) return false;
         WeaponMount main = unit.mounts[0];
-        if(main.charging || main.bullet != null) return true;
+        if(main.charging || beamActive(main)) return true;
         if(unit.isPlayer()){
             AnchorState state = states.get(unit);
             return state != null && state.deploy > 0.02f;
         }
         return main.warmup > 0.05f;
+    }
+
+    /**
+     * True while a continuous main weapon is firing its beam. (The engine keeps {@code mount.bullet} pointing at the
+     * last projectile for every weapon, and only clears it for continuous ones, so it means "beam active" only there.)
+     */
+    public static boolean beamActive(WeaponMount mount){
+        return mount.weapon.continuous && mount.bullet != null;
     }
 
     /** Anchor mode a player picked for this unit (only used while a player controls it). */
@@ -104,7 +133,7 @@ public class SiegeTankUnitType extends OFTankUnitType{
             // Driving: the main weapon is locked (warmup held at 0, below its minWarmup).
             // Anchored: the legs stay planted even without shooting; the beam fires when the player shoots.
             state.deploy = Mathf.approachDelta(state.deploy, state.playerAnchor ? 1f : 0f, deploySpeed);
-            if(!main.charging && main.bullet == null){
+            if(!main.charging && !beamActive(main)){
                 main.warmup = state.deploy;
                 // driving requested: no new shot may start, even while the legs are still retracting
                 // (a charge or beam already in progress finishes first, then the legs come up)
@@ -143,7 +172,7 @@ public class SiegeTankUnitType extends OFTankUnitType{
         }
         state.planted = planted;
 
-        boolean beamActive = main.bullet != null;
+        boolean beamActive = beamActive(main);
         if(beamActive){
             updateBeamEffects(unit, main);
         }
@@ -151,10 +180,30 @@ public class SiegeTankUnitType extends OFTankUnitType{
         // Firing ends -> the anchors vent the excess energy as a shockwave.
         // (Done when the beam stops rather than when the legs retract: the legs only retract once no enemy
         // is in weapon range, so a shockwave at that moment would never hit anything.)
-        if(state.beamActive && !beamActive){
+        if(shockwaveOnBeamEnd && state.beamActive && !beamActive){
             shockwave(unit);
         }
         state.beamActive = beamActive;
+    }
+
+    /** Called by {@link SiegeWeapon} once per main-weapon salvo (before its projectiles leave). */
+    public void onMainSalvo(Unit unit, WeaponMount mount){
+        if(shockwaveOnSalvo){
+            Time.run(salvoShockwaveDelay, () -> {
+                if(unit.isValid()) shockwave(unit);
+            });
+        }
+    }
+
+    /** Called by {@link SiegeWeapon} for every projectile of the main weapon: steam from the vents. */
+    public void onMainBullet(Unit unit, WeaponMount mount){
+        if(headless) return;
+        for(Vec2 vent : shotVents){
+            for(int side : Mathf.signs){
+                Tmp.v1.set(vent.x * side, vent.y).rotate(unit.rotation - 90f).add(unit);
+                ventSteamEffect.at(Tmp.v1.x, Tmp.v1.y, unit.rotation - 90f + (side > 0 ? 0f : 180f));
+            }
+        }
     }
 
     protected void updateBeamEffects(Unit unit, WeaponMount main){
@@ -196,9 +245,10 @@ public class SiegeTankUnitType extends OFTankUnitType{
         if(unit.mounts.length == 0) return;
 
         WeaponMount main = unit.mounts[0];
+        if(!reactorGlow) return;
         // idle: soft breathing glow; charging: grows; firing: full
         float idle = 0.12f + Mathf.absin(Time.time, 25f, 0.08f);
-        float glow = main.bullet != null ? 1f : Math.max(idle, main.charge);
+        float glow = beamActive(main) ? 1f : Math.max(idle, main.charge);
         if(glow > 0.001f){
             // follow the main weapon: mount position, then along its current aim
             float aim = unit.rotation + (main.weapon.rotate ? main.rotation : main.weapon.baseRotation);

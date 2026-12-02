@@ -24,14 +24,16 @@ import mindustry.world.blocks.units.*;
  * All offsets below are world units from the block centre.
  */
 public class OrbitalFoundry extends UnitFactory{
-    public float towerOffset = 32f, beaconOffset = 41.5f;
+    /** Layout offsets (world units). Left at -1 they are derived from the block size in {@link #init()},
+     * matching the sprite generator (frame 44 px, corner towers 96 px, ports 96 px wide). */
+    public float towerOffset = -1f, beaconOffset = -1f;
     /** Robot arms: base offset (diagonal), upper arm and forearm lengths between joint centres. */
-    public float armOffset = 20f, armUpper = 15f, armLower = 13f, armThickness = 1.2f;
-    public float doorDepth = 38.1f, doorHalf = 6f, doorTravel = 12f;
-    public float gantryTravel = 26f;
-    public float trolleyTravel = 20f;
-    public float ventAlong = 13.75f, ventOut = 36f;
-    public float padRadius = 20f;
+    public float armOffset = -1f, armUpper = 15f, armLower = 13f, armThickness = 1.2f;
+    public float doorDepth = -1f, doorHalf = 6f, doorTravel = 12f;
+    public float gantryTravel = -1f;
+    public float trolleyTravel = -1f;
+    public float ventAlong = 13.75f, ventOut = -1f;
+    public float padRadius = -1f;
 
     public Color glowColor = Color.valueOf("ffc44d");
     public Color weldColor = Color.valueOf("bfe9ff");
@@ -59,6 +61,20 @@ public class OrbitalFoundry extends UnitFactory{
 
     public OrbitalFoundry(String name){
         super(name);
+    }
+
+    @Override
+    public void init(){
+        float half = size * 4f; // half the block size in world units
+        if(towerOffset < 0) towerOffset = half - 12f;
+        if(beaconOffset < 0) beaconOffset = half - 2.5f;
+        if(armOffset < 0) armOffset = half - 24f;
+        if(doorDepth < 0) doorDepth = half - 5.9f;
+        if(gantryTravel < 0) gantryTravel = half - 18f;
+        if(trolleyTravel < 0) trolleyTravel = half - 24f;
+        if(ventOut < 0) ventOut = half - 8f;
+        if(padRadius < 0) padRadius = 20f * size / 11f;
+        super.init();
     }
 
     @Override

@@ -9,29 +9,20 @@ import mindustry.gen.*;
 import mindustry.graphics.*;
 
 /**
- * Tank whose main weapon (index 0) is a rail cannon fixed along the hull: the hull turns to aim it, the rail slot
- * glows up as the cannon recharges and flashes white when it fires.
+ * Siege tank whose main weapon (index 0) is a rail cannon fixed along the hull: it anchors, the leg hydraulics turn
+ * the hull to aim, the rail slot glows up as the cannon recharges and flashes white when it fires.
  */
-public class RailTankUnitType extends OFTankUnitType{
+public class RailTankUnitType extends SiegeTankUnitType{
     /** Rail slot from railStart to railEnd along the hull axis (world units, forward = +). */
     public float railStart = -16f, railEnd = 18f, railWidth = 1.6f;
     public Color railColor = Color.valueOf("8fd8ff"), railFlashColor = Color.white;
 
-    /** The rail is fixed along the hull, so the hull itself turns toward the main weapon's target (degrees/tick). */
-    public float aimTurnSpeed = 0.9f;
-
     public RailTankUnitType(String name){
         super(name);
-    }
-
-    @Override
-    public void update(Unit unit){
-        super.update(unit);
-        if(unit.mounts.length == 0) return;
-        WeaponMount main = unit.mounts[0];
-        if(main.shoot){
-            unit.rotation = Angles.moveToward(unit.rotation, Angles.angle(unit.x, unit.y, main.aimX, main.aimY), aimTurnSpeed * Time.delta);
-        }
+        // the rail is fixed in the hull: once anchored, the leg hydraulics turn the hull to aim it
+        reactorGlow = false;
+        shockwaveOnBeamEnd = false;
+        anchoredTurnSpeed = 0.9f;
     }
 
     @Override
