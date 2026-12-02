@@ -14,36 +14,42 @@ import mindustry.game.EventType.*;
 import mindustry.gen.*;
 import mindustry.graphics.*;
 import mindustry.type.*;
+import mindustry.world.meta.*;
 
 /**
  * Custom flying orbital warship UnitType supporting layered hull/heat glow overlays,
- * pulsing multi-stage jet thruster plumes, turning verniers, sequentially lit carrier
- * runway beacons, rotating radar dishes, shield-node electrical discharges, and
- * progressive railgun barrel charging.
+ * pulsing multi-stage jet thruster plumes, framerate-independent turning verniers,
+ * sequentially lit carrier runway beacons, rotating radar dishes, shield-node electrical
+ * discharges, and progressive railgun barrel charging.
  */
 public class OFShipUnitType extends UnitType{
-    private static final Color turnFlameOuter = Color.valueOf("4bb8ff");
     private static final Color turnFlameInner = Color.white;
     private static final Color railSparkColor = Color.valueOf("7de2ff");
     private static final Color runwayAmber = Color.valueOf("ff9a3b");
     private static final Color runwayHot = Color.valueOf("ffe39e");
 
-    /** Tracks last-frame rotation and smoothed turning rate per unit ID for vernier flare. */
+    /** Tracks last-frame rotation and smoothed angular velocity (deg/60Hz tick) per unit ID. */
     private static final IntFloatMap lastRotations = new IntFloatMap();
     private static final IntFloatMap smoothTurnRate = new IntFloatMap();
 
     static{
-        Events.on(ResetEvent.class, e -> {
-            lastRotations.clear();
-            smoothTurnRate.clear();
-        });
+        Events.on(ResetEvent.class, e -> clearTurnTracking());
+    }
+
+    public static void clearTurnTracking(){
+        lastRotations.clear();
+        smoothTurnRate.clear();
+    }
+
+    public static int trackedUnitsCount(){
+        return smoothTurnRate.size;
     }
 
     /** Definition of a rear jet thruster plume or wing maneuvering vernier. */
     public static class ThrusterSpec{
         public final float x, y;
         public final float width, length;
-        /** 0 = always active rear drive; -1 = left-wing vernier (flares on right turn); +1 = right-wing vernier (flares on left turn). */
+        /** 0 = rear main drive; -1 = left-wing vernier (flares on right turn); +1 = right-wing vernier (flares on left turn). */
         public final int turnSign;
         public final Color outerColor;
         public final Color innerColor;
@@ -79,7 +85,7 @@ public class OFShipUnitType extends UnitType{
 
     /** Carrier flight-deck sequential guide lights (e.g. Tartarus left runway). */
     public boolean hasRunwayLights = false;
-    public float runwayX = 0f, runwayHalfWidth = 3.5f, runwayYStart = -26f, runwayYEnd = 2f;
+    public float runwayX = 0f, runwayHalfWidth = 2.5f, runwayYStart = -26f, runwayYEnd = 2f;
     public int runwayLightCount = 7;
 
     /** Symmetrical energy/shield nodes that occasionally arc small ambient sparks. */
@@ -89,7 +95,7 @@ public class OFShipUnitType extends UnitType{
 
     /** Progressive charge channel along central barrel (weapon[0]). */
     public boolean hasRailChargeChannel = false;
-    public float railStartY = -12f, railEndY = 42f, railWidth = 2.1f;
+    public float railStartY = -12f, railEndY = 42f, railWidth = 1.45f;
     public Color railChargeColor = Color.valueOf("57ceff");
     /** Optional side radiator vent effect while recoiling after firing weapon[0]. */
     public float ventX = 0f, ventY = 0f;
@@ -110,16 +116,46 @@ public class OFShipUnitType extends UnitType{
     }
 
     @Override
+    public void setStats(){
+        super.setStats();
+        if(fogRadius >= 45f){
+            stats.add(Stat.abilities, Core.bundle.format("orbital-rail-fortress.stat.radar-sight", Strings.autoFixed(fogRadius, 0)));
+        }
+        if(hasRailChargeChannel && weapons.size > 0 && weapons.get(0).shoot.firstShotDelay > 0f){
+            stats.add(Stat.abilities, Core.bundle.format("orbital-rail-fortress.stat.rail-charge",
+                Strings.autoFixed(weapons.get(0).shoot.firstShotDelay / 60f, 1)));
+        }
+        if(hasRunwayLights){
+            stats.add(Stat.abilities, Core.bundle.get("orbital-rail-fortress.stat.runway"));
+        }
+    }
+
+    @Override
+    public void killed(Unit unit){
+        super.killed(unit);
+        lastRotations.remove(unit.id, 0f);
+        smoothTurnRate.remove(unit.id, 0f);
+    }
+
+    @Override
     public void update(Unit unit){
         super.update(unit);
-        if(Vars.headless || unit.dead) return;
+        if(Vars.headless) return;
 
-        // Track angular velocity smoothly for maneuvering vernier nozzles
+        if(unit.dead || !unit.isAdded()){
+            lastRotations.remove(unit.id, 0f);
+            smoothTurnRate.remove(unit.id, 0f);
+            return;
+        }
+
+        // Normalize angular delta per 60Hz tick so vernier intensity matches across 60/144/240 FPS
         float prev = lastRotations.get(unit.id, unit.rotation);
         float dAngle = Angles.angleDist(unit.rotation, prev);
         float signed = Angles.forwardDistance(prev, unit.rotation) <= Angles.backwardDistance(prev, unit.rotation) ? dAngle : -dAngle;
+        float dt = Math.max(Time.delta, 0.01f);
+        float omega = signed / dt;
         float prevSmooth = smoothTurnRate.get(unit.id, 0f);
-        smoothTurnRate.put(unit.id, Mathf.lerpDelta(prevSmooth, signed, 0.25f));
+        smoothTurnRate.put(unit.id, Mathf.lerpDelta(prevSmooth, omega, 0.25f));
         lastRotations.put(unit.id, unit.rotation);
 
         if(Vars.player != null && unit.inFogTo(Vars.player.team())) return;
@@ -141,7 +177,7 @@ public class OFShipUnitType extends UnitType{
             WeaponMount main = unit.mounts[0];
             if(main.charge > 0.08f && Mathf.chanceDelta(0.12f + main.charge * 0.45f)){
                 float along = Mathf.lerp(railStartY, railEndY, Mathf.random());
-                float side = Mathf.randomBoolean() ? 2.8f : -2.8f;
+                float side = Mathf.randomBoolean() ? 2.6f : -2.6f;
                 Tmp.v1.set(side, along).rotate(unit.rotation - 90f);
                 Fx.chainEmp.at(unit.x + Tmp.v1.x, unit.y + Tmp.v1.y, unit.rotation + Mathf.range(50f), railSparkColor);
             }
@@ -180,7 +216,6 @@ public class OFShipUnitType extends UnitType{
             if(t.turnSign == 0){
                 thrust = (0.55f + 0.65f * speedFrac) * scale;
             }else{
-                // Maneuvering vernier fires stronger when turning in opposing torque direction
                 float turnMatch = Mathf.clamp((turnRate * t.turnSign) * 1.6f, 0f, 1f);
                 thrust = (0.35f + 0.45f * speedFrac + 0.95f * turnMatch) * scale;
             }
@@ -240,46 +275,47 @@ public class OFShipUnitType extends UnitType{
                 for(int s : Mathf.signs){
                     Tmp.v1.set(runwayX + s * runwayHalfWidth, ly).rotate(rot);
                     Draw.color(runwayAmber, lit * 0.85f);
-                    Fill.circle(unit.x + Tmp.v1.x, unit.y + Tmp.v1.y, 1.15f);
+                    Fill.circle(unit.x + Tmp.v1.x, unit.y + Tmp.v1.y, 1.05f);
                     Draw.color(runwayHot, lit * 0.9f);
-                    Fill.circle(unit.x + Tmp.v1.x, unit.y + Tmp.v1.y, 0.55f);
+                    Fill.circle(unit.x + Tmp.v1.x, unit.y + Tmp.v1.y, 0.5f);
                 }
             }
             Draw.blend();
             Draw.color();
         }
 
-        // 3. Progressive giant railgun barrel charge channel (lights up rear-to-muzzle as charge grows)
+        // 3. Progressive giant railgun barrel charge channel (lights up rear-to-muzzle strictly during charge/heat)
         if(hasRailChargeChannel && unit.mounts.length > 0){
             WeaponMount main = unit.mounts[0];
             float charge = main.charge;
-            float readyGlow = Mathf.clamp(1f - main.smoothReload, 0.15f, 1f);
             float heatFlash = main.heat;
-            int segs = 7;
+            if(charge > 0.001f || heatFlash > 0.02f){
+                int segs = 7;
+                Draw.blend(Blending.additive);
+                for(int i = 0; i < segs; i++){
+                    float t0 = (float)i / segs;
+                    float t1 = (float)(i + 1) / segs;
+                    float segProg = charge > 0.001f
+                        ? Mathf.clamp((charge - t0) * (segs * 0.85f), 0.1f, 1f)
+                        : 0.45f * heatFlash;
+                    float y0 = Mathf.lerp(railStartY, railEndY, t0 + 0.025f);
+                    float y1 = Mathf.lerp(railStartY, railEndY, t1 - 0.025f);
+                    Tmp.v1.set(0f, y0).rotate(rot);
+                    Tmp.v2.set(0f, y1).rotate(rot);
 
-            Draw.blend(Blending.additive);
-            for(int i = 0; i < segs; i++){
-                float t0 = (float)i / segs;
-                float t1 = (float)(i + 1) / segs;
-                float threshold = t0;
-                float segProg = charge > 0.001f
-                    ? Mathf.clamp((charge - threshold) * (segs * 0.85f), 0.15f, 1f)
-                    : 0.22f * readyGlow;
-                float y0 = Mathf.lerp(railStartY, railEndY, t0 + 0.01f);
-                float y1 = Mathf.lerp(railStartY, railEndY, t1 - 0.01f);
-                Tmp.v1.set(0f, y0).rotate(rot);
-                Tmp.v2.set(0f, y1).rotate(rot);
-
-                Lines.stroke(railWidth * (0.7f + 0.55f * segProg + 0.6f * heatFlash));
-                Draw.color(heatFlash > 0.25f ? Color.white : railChargeColor, Mathf.clamp(segProg * 0.85f + heatFlash * 0.5f, 0f, 1f));
-                Lines.line(unit.x + Tmp.v1.x, unit.y + Tmp.v1.y, unit.x + Tmp.v2.x, unit.y + Tmp.v2.y);
+                    Lines.stroke(railWidth * (0.65f + 0.35f * segProg + 0.35f * heatFlash));
+                    Draw.color(heatFlash > 0.25f ? Color.white : railChargeColor, Mathf.clamp(segProg * 0.8f + heatFlash * 0.5f, 0f, 1f));
+                    Lines.line(unit.x + Tmp.v1.x, unit.y + Tmp.v1.y, unit.x + Tmp.v2.x, unit.y + Tmp.v2.y, false);
+                }
+                Draw.blend();
+                Draw.color();
             }
-            Draw.blend();
-            Draw.color();
         }
 
-        // 4. Continuously spinning radar dish
+        // 4. Continuously spinning radar dish respecting hull hit flash/tint and turret layering
         if(hasRadar && radarRegion.found()){
+            Draw.z(z + 0.02f);
+            applyColor(unit);
             Tmp.v1.set(radarX, radarY).rotate(rot);
             Draw.rect(radarRegion, unit.x + Tmp.v1.x, unit.y + Tmp.v1.y, rot + Time.time * radarSpinSpeed);
         }

@@ -33,7 +33,7 @@ public class OrbitalShipyard extends OrbitalFoundry{
             if(work <= 0.01f) return;
 
             float z = Draw.z();
-            Draw.z(Layer.blockOver + 2f);
+            Draw.z(Layer.blockOver + 0.02f);
             Draw.blend(Blending.additive);
 
             // Rotating orbital docking ring framing the ship under construction

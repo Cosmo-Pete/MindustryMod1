@@ -27,7 +27,6 @@ import static mindustry.Vars.*;
  * All offsets below are world units from the block centre.
  */
 public class OrbitalFoundry extends UnitFactory{
-    private static final Color weldSparkColor = Color.valueOf("bfe9ff");
 
     /** Layout offsets (world units). Left at -1 they are derived from the block size in {@link #init()},
      * matching the sprite generator (frame 44 px, corner towers 96 px, ports 96 px wide). */
@@ -49,7 +48,7 @@ public class OrbitalFoundry extends UnitFactory{
     public TextureRegion armUpperRegion, armLowerRegion, armJointRegion, armBaseRegion, armHeadRegion;
 
     public Effect weldEffect = new Effect(14f, e -> {
-        Draw.color(Color.white, weldSparkColor, e.fin());
+        Draw.color(Color.white, e.color, e.fin());
         Lines.stroke(e.fout() * 1.2f);
         Angles.randLenVectors(e.id, 5, 1f + e.fin() * 7f, (x, y) ->
             Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), e.fout() * 2.5f));
@@ -188,13 +187,13 @@ public class OrbitalFoundry extends UnitFactory{
             if(fastMove && Mathf.chanceDelta(0.18f)){
                 float railX = (size * 4f - 6.5f) * Mathf.randomSign();
                 Tmp.v3.set(railX, gantryPos).rotate(rot).add(x, y);
-                weldEffect.at(Tmp.v3.x, Tmp.v3.y);
+                weldEffect.at(Tmp.v3.x, Tmp.v3.y, 0f, weldColor);
             }
             if(work > 0.35f && plan != null && payload == null && frac < 0.999f && Mathf.chanceDelta(0.16f * work)){
                 float maxTrolley = halfW > 0f ? Math.min(trolleyTravel, Math.max(8f, halfW * 0.65f)) : trolleyTravel;
                 float slide = Mathf.sin(t * 0.045f) * maxTrolley * work;
                 Tmp.v3.set(slide, frontY).rotate(rot).add(x, y);
-                weldEffect.at(Tmp.v3.x, Tmp.v3.y);
+                weldEffect.at(Tmp.v3.x, Tmp.v3.y, 0f, weldColor);
             }
 
             // update IK arm tips in simulation step
@@ -413,7 +412,7 @@ public class OrbitalFoundry extends UnitFactory{
                     Draw.blend();
                     Draw.color();
                     Drawf.light(nx, ny, 18f, weldColor, 0.75f * flick);
-                    if(Mathf.chanceDelta(0.12f * work)) weldEffect.at(nx, ny);
+                    if(Mathf.chanceDelta(0.12f * work)) weldEffect.at(nx, ny, 0f, weldColor);
                 }
             }
         }

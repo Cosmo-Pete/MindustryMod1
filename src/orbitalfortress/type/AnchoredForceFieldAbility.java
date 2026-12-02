@@ -54,7 +54,6 @@ public class AnchoredForceFieldAbility extends ForceFieldAbility{
             super.update(unit);
             cachedShield = unit.shield;
         }else{
-            unit.shield = 0f;
             radiusScale = Mathf.lerpDelta(radiusScale, 0f, 0.15f);
             wasBroken = true;
         }

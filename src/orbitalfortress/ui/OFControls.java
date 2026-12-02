@@ -29,9 +29,10 @@ public class OFControls{
             if(unit == null || player == null || player.unit() != unit) return;
             boolean anchored = content.endsWith(":1");
             ((SiegeTankUnitType)unit.type).setPlayerAnchor(unit, anchored);
+            String canonical = unit.id + (anchored ? ":1" : ":0");
             // forward to all other clients so the sender's newer local prediction is never overwritten
             Groups.player.each(other -> other != player && other.con != null,
-                other -> Call.clientPacketReliable(other.con, packet, content));
+                other -> Call.clientPacketReliable(other.con, packet, canonical));
         });
 
         Events.on(PlayerJoin.class, e -> {

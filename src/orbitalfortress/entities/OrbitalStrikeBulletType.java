@@ -101,6 +101,7 @@ public class OrbitalStrikeBulletType extends ArtilleryBulletType{
     public OrbitalStrikeBulletType(float speed, float damage){
         super(speed, damage);
         collidesAir = false;
+        hittable = false;
         frontColor = Color.white;
         backColor = Color.valueOf("ffb33f");
         trailColor = Color.valueOf("ffd37f");
