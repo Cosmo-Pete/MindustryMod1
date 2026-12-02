@@ -12,7 +12,7 @@ import orbitalfortress.world.*;
 import static mindustry.type.ItemStack.*;
 
 public class OFBlocks{
-    /** 9x9 factory that builds the faction's siege tanks. Sprites: assets/sprites/blocks/orbital-foundry*.png */
+    /** 11x11 factory that builds the faction's siege tanks. Sprites: assets/sprites/blocks/orbital-foundry*.png */
     public static Block orbitalFoundry;
 
     public static void load(){
@@ -21,7 +21,7 @@ public class OFBlocks{
                 Items.silicon, 3000, Items.thorium, 2000, Items.plastanium, 1200,
                 Items.surgeAlloy, 1500, Items.phaseFabric, 800
             ));
-            size = 9;
+            size = 11;
             consumePower(40f);
             plans = Seq.with(
                 new UnitPlan(OFUnitTypes.solaris, 60f * 60f * 2f, with(

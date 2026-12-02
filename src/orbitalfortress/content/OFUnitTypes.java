@@ -34,6 +34,10 @@ public class OFUnitTypes{
             railStart = -16.4f;
             railEnd = 18.6f;
 
+            // radar dish (solaris-radar.png) spins on its mount; smoke from the three rear exhausts while driving
+            spinners = new Spinner[]{new Spinner("radar", 19.5f, -11.125f, 1.6f)};
+            exhausts = new Vec2[]{new Vec2(-6.25f, -17.1f), new Vec2(0f, -17.6f), new Vec2(6.25f, -17.1f)};
+
             hitSize = 60f;
             health = 60000f;
             armor = 38f;
@@ -47,20 +51,18 @@ public class OFUnitTypes{
 
             tankMoveSound = Sounds.tankMoveHeavy;
 
-            // Variant 1: one baked sprite. No team-color cell layer and no animated treads yet.
             drawCell = false;
             treadRects = new Rect[0];
 
-            // Main rail cannon fired from the central slot of the hull.
-            // It aims on its own (the AI turns the hull toward where it drives, not at the target).
+            // Main rail cannon: fixed in the central slot of the hull, fires from the front end of the slot.
+            // RailTankUnitType turns the hull to aim it.
             weapons.add(new Weapon(){{
                 x = 0f;
                 y = 0f;
-                shootY = 20f;
+                shootY = 18.6f;
                 mirror = false;
-                rotate = true;
-                rotateSpeed = 1.5f;
-                shootCone = 4f;
+                rotate = false;
+                shootCone = 3f;
                 reload = 240f;
                 recoil = 0f;
                 shake = 6f;
@@ -82,16 +84,16 @@ public class OFUnitTypes{
                 }};
             }});
 
-            // Twin flak guns on the side hardpoints, mirrored left and right.
-            weapons.add(new Weapon(){{
-                x = 22f;
-                y = -10f;
-                mirror = true;
-                alternate = true;
+            // Flak turret on the left hardpoint (solaris-turret.png, pivot at its centre); shells leave its muzzle.
+            weapons.add(new Weapon("orbital-rail-fortress-solaris-turret"){{
+                x = -17f;
+                y = -6.875f;
+                mirror = false;
                 rotate = true;
                 rotateSpeed = 4f;
-                reload = 18f;
-                shootY = 6f;
+                reload = 11f;
+                shootY = 9.5f;
+                recoil = 1.2f;
                 inaccuracy = 3f;
                 shootSound = Sounds.shoot;
 
@@ -132,6 +134,9 @@ public class OFUnitTypes{
 
             // charge glow sits on the reactor dome: 17.5 units along the barrel from the turret pivot
             reactorY = 17.5f;
+
+            // smoke from the rear exhaust stacks while driving
+            exhausts = new Vec2[]{new Vec2(-12f, -27.5f), new Vec2(12f, -27.5f), new Vec2(0f, -28.5f)};
 
             treadAnims = new TreadAnim[]{
                 new TreadAnim(-24.375f, 25.5f, 9),
@@ -188,6 +193,9 @@ public class OFUnitTypes{
                 shootWarmupSpeed = 0.025f;
                 recoil = 0f;
                 shake = 2f;
+                // the gold ribs glow red hot while firing and cool down over the 8 s reload (hyperion-reactor-heat.png)
+                heatColor = Color.valueOf("ff4a1f");
+                cooldownTime = 60f * 8f;
                 chargeSound = Sounds.chargeVela;
                 shootSound = Sounds.beamMeltdown;
 
@@ -223,6 +231,8 @@ public class OFUnitTypes{
                 reload = 40f;
                 recoil = 2f;
                 shootY = 0f;
+                heatColor = Color.valueOf("ff4a1f");
+                cooldownTime = 45f;
                 shootSound = Sounds.shootLaser;
 
                 shoot = new ShootBarrel(){{

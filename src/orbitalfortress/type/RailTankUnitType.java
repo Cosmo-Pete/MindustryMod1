@@ -9,16 +9,29 @@ import mindustry.gen.*;
 import mindustry.graphics.*;
 
 /**
- * Tank whose main weapon (index 0) is a rail cannon running along the hull: the rail slot glows up as the cannon
- * recharges and flashes white when it fires.
+ * Tank whose main weapon (index 0) is a rail cannon fixed along the hull: the hull turns to aim it, the rail slot
+ * glows up as the cannon recharges and flashes white when it fires.
  */
 public class RailTankUnitType extends OFTankUnitType{
     /** Rail slot from railStart to railEnd along the hull axis (world units, forward = +). */
     public float railStart = -16f, railEnd = 18f, railWidth = 1.6f;
     public Color railColor = Color.valueOf("8fd8ff"), railFlashColor = Color.white;
 
+    /** The rail is fixed along the hull, so the hull itself turns toward the main weapon's target (degrees/tick). */
+    public float aimTurnSpeed = 0.9f;
+
     public RailTankUnitType(String name){
         super(name);
+    }
+
+    @Override
+    public void update(Unit unit){
+        super.update(unit);
+        if(unit.mounts.length == 0) return;
+        WeaponMount main = unit.mounts[0];
+        if(main.shoot){
+            unit.rotation = Angles.moveToward(unit.rotation, Angles.angle(unit.x, unit.y, main.aimX, main.aimY), aimTurnSpeed * Time.delta);
+        }
     }
 
     @Override
