@@ -12,8 +12,8 @@ import orbitalfortress.type.*;
 import static mindustry.Vars.*;
 
 /**
- * Lets the player switch a siege tank (Hyperion) between driving and anchored mode:
- * an on-screen button (phones and PC) and the K key (PC).
+ * Lets the player switch any {@link SiegeTankUnitType} between driving and anchored mode:
+ * an on-screen button (phones and PC) and the K key (PC), showing live anchor deployment progress.
  * <p>
  * Multiplayer: a client sends its choice to the server ("of-anchor" packet, "unitId:0|1"); the server checks that
  * the unit is really that player's and forwards the new mode to every client.
@@ -82,12 +82,23 @@ public class OFControls{
             t.right().bottom().marginRight(10f).marginBottom(Core.app.isMobile() ? 230f : 150f);
             t.visible(() -> state.isGame() && ui.hudfrag.shown && controlled() != null);
 
-            TextButton button = t.button("", Styles.togglet, OFControls::toggle).size(190f, 58f).get();
+            TextButton button = t.button("", Styles.togglet, OFControls::toggle).size(220f, 58f).get();
             button.update(() -> {
                 Unit unit = controlled();
-                boolean anchored = unit != null && ((SiegeTankUnitType)unit.type).getPlayerAnchor(unit);
+                if(unit == null) return;
+                SiegeTankUnitType type = (SiegeTankUnitType)unit.type;
+                boolean anchored = type.getPlayerAnchor(unit);
+                float deploy = type.getDeployProgress(unit);
                 String key = Core.app.isDesktop() ? " [lightgray][" + toggleKey.toString() + "][]" : "";
-                button.setText(Core.bundle.get(anchored ? "orbital-rail-fortress.drive" : "orbital-rail-fortress.anchor") + key);
+                String label;
+                if(anchored && deploy < 0.96f){
+                    label = Core.bundle.format("orbital-rail-fortress.anchoring", Math.round(deploy * 100f));
+                }else if(!anchored && deploy > 0.04f){
+                    label = Core.bundle.format("orbital-rail-fortress.retracting", Math.round(deploy * 100f));
+                }else{
+                    label = Core.bundle.get(anchored ? "orbital-rail-fortress.drive" : "orbital-rail-fortress.anchor");
+                }
+                button.setText(label + key);
                 button.setChecked(anchored);
             });
         });

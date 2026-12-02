@@ -20,5 +20,6 @@ public class OrbitalFortressMod extends Mod{
     @Override
     public void init(){
         OFControls.init();
+        OFSandboxMenu.init();
     }
 }

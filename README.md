@@ -21,7 +21,9 @@ Both are researched after the Tetrative Reconstructor (Serpulo). Solaris can als
 
 ## Controls
 
-When you drive one of the siege tanks yourself, an **Anchor / Drive** button appears on screen (desktop: also the **K** key). Driving locks the main weapon; anchored, the tank cannot move but the main weapon fires when you shoot. Works in multiplayer.
+When you drive one of the siege tanks yourself, an **Anchor / Drive** button appears on screen (desktop: also the **K** key), showing anchoring/packing progress. Driving locks the main weapon; anchored, the tank cannot move but the main weapon fires when you shoot. When driving the **Seraphim**, a targeting reticle previews the orbital strike impact radius. Works in multiplayer.
+
+In **Sandbox** mode, a collapsible **OF Sandbox** button in the bottom-left corner lets you spawn any of the five tanks (ally or enemy team), heal your units, or clear enemies for testing. You can also play the bundled **Orbital Proving Grounds** map (`Custom Game`) with pre-built factories and ready-to-drive tanks.
 
 ## Installing
 

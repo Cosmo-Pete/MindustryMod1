@@ -34,9 +34,17 @@ Summary of the conversation in which this mod was built (Dec 1–2, 2026). Reque
 - IK arm elbow flipped when both solutions were equally far from the centre → fixed elbow side.
 - Hyperion turret could not aim because the anchored status also stopped hull turning → turret rotates instead.
 
-## Open ideas
-- Sandbox spawn menu (on-screen) to spawn any of the 5 tanks for testing — offered, not built yet.
-- Campaign balancing, dedicated UI icons, orbital strike target preview for players, a showcase map.
+## Completed polish & remaining features
+- **Upgraded factory quality**:
+  - Redesigned all `orbital-foundry*` and `dreadnought-dock*` sprites (and cleaned `valkyrie-cover.png`) to match the shaded white-gold and gunmetal aesthetic of the faction art; added mod `icon.png`.
+  - Fixed `OrbitalFoundry` IK arm reach scaling (`armUpper`/`armLower` scale with block `size`, so 11×11 reaches `42` units and 13×13 reaches `58.8` units instead of `28`).
+  - Fixed hologram overlap while a completed unit rolls out, added blast door pre-opening with `Sounds.door`, pad progress arc, corner holo-projector beams, gantry plasma welding beam, port safety strobes, and factory ambient/create sounds.
+  - Tuned factory durability (`9000 HP / 12 armor` for Orbital Foundry, `16000 HP / 16 armor` for Dreadnought Dock) and unit `fogRadius` values.
+- **UI, controls & testing tools**:
+  - Live anchoring/packing progress percentage on the `OFControls` Anchor/Drive button.
+  - Orbital strike target radius preview reticle when a player controls Seraphim.
+  - Collapsible `OFSandboxMenu` in Sandbox mode (spawn any of the 5 tanks for ally or enemy team, heal team, clear enemies).
+  - Generated and verified the bundled showcase map `assets/maps/orbital-proving-grounds.msav` (**Orbital Proving Grounds**).
 
 ## How to spawn a unit
 - Sandbox: build the Orbital Foundry / Dreadnought Dock, add a Power Source, select the unit (raise the unit build speed in the map rules to make it faster).

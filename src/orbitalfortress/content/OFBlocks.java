@@ -24,6 +24,8 @@ public class OFBlocks{
                 Items.surgeAlloy, 1500, Items.phaseFabric, 800
             ));
             size = 11;
+            health = 9000;
+            armor = 12f;
             consumePower(40f);
             plans = Seq.with(
                 new UnitPlan(OFUnitTypes.solaris, 60f * 60f * 2f, with(
@@ -50,6 +52,8 @@ public class OFBlocks{
                 Items.surgeAlloy, 3000, Items.phaseFabric, 2000
             ));
             size = 13;
+            health = 16000;
+            armor = 16f;
             consumePower(70f);
             plans = Seq.with(
                 new UnitPlan(OFUnitTypes.aurelius, 60f * 60f * 8f, with(

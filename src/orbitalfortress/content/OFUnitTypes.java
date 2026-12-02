@@ -172,6 +172,7 @@ public class OFUnitTypes{
             // the hull never turns toward targets; only the reactor turret does
             faceTarget = false;
             anchoredTurnSpeed = 0f;
+            fogRadius = 44f;
             immunities.addAll(StatusEffects.burning, StatusEffects.melting);
 
             tankMoveSound = Sounds.tankMoveHeavy;
@@ -320,6 +321,7 @@ public class OFUnitTypes{
             crushFragile = true;
             floorMultiplier = 0.3f;
             faceTarget = false;
+            fogRadius = 52f;
             immunities.addAll(StatusEffects.burning, StatusEffects.melting);
             tankMoveSound = Sounds.tankMoveHeavy;
             drawCell = true; // <name>-cell.png: gold trim takes the team colour (and darkens/flickers when damaged)
@@ -437,6 +439,7 @@ public class OFUnitTypes{
             crushFragile = true;
             floorMultiplier = 0.3f;
             faceTarget = true;
+            fogRadius = 46f;
             immunities.addAll(StatusEffects.burning, StatusEffects.melting);
             tankMoveSound = Sounds.tankMoveHeavy;
             drawCell = true; // <name>-cell.png: gold trim takes the team colour (and darkens/flickers when damaged)
@@ -590,6 +593,7 @@ public class OFUnitTypes{
             crushFragile = true;
             floorMultiplier = 0.25f;
             faceTarget = false;
+            fogRadius = 58f;
             immunities.addAll(StatusEffects.burning, StatusEffects.melting, StatusEffects.slow);
             tankMoveSound = Sounds.tankMoveHeavy;
             drawCell = true; // <name>-cell.png: gold trim takes the team colour (and darkens/flickers when damaged)

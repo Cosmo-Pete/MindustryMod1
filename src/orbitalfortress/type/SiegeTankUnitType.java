@@ -11,6 +11,7 @@ import mindustry.gen.*;
 import mindustry.graphics.*;
 import mindustry.content.*;
 import orbitalfortress.content.*;
+import orbitalfortress.entities.*;
 
 import java.util.*;
 
@@ -120,6 +121,12 @@ public class SiegeTankUnitType extends OFTankUnitType{
 
     public void setPlayerAnchor(Unit unit, boolean anchored){
         states.computeIfAbsent(unit, u -> new AnchorState()).playerAnchor = anchored;
+    }
+
+    /** Current anchor deployment progress (0 = driving, 1 = fully planted). */
+    public float getDeployProgress(Unit unit){
+        AnchorState state = states.get(unit);
+        return state != null ? state.deploy : (unit.mounts.length > 0 ? unit.mounts[0].warmup : 0f);
     }
 
     @Override
@@ -248,6 +255,9 @@ public class SiegeTankUnitType extends OFTankUnitType{
         if(unit.mounts.length == 0) return;
 
         WeaponMount main = unit.mounts[0];
+        if(!headless && player != null && unit == player.unit() && main.weapon.bullet instanceof OrbitalStrikeBulletType strike){
+            drawStrikePreview(unit, main, strike);
+        }
         if(!reactorGlow) return;
         // idle: soft breathing glow; charging: grows; firing: full
         float idle = 0.12f + Mathf.absin(Time.time, 25f, 0.08f);
@@ -268,6 +278,38 @@ public class SiegeTankUnitType extends OFTankUnitType{
             Draw.reset();
             Drawf.light(Tmp.v1.x, Tmp.v1.y, 60f + 80f * glow, energyColor, 0.8f * glow);
         }
+    }
+
+    /** Draws an orbital strike target reticle and impact radius preview for the local player. */
+    protected void drawStrikePreview(Unit unit, WeaponMount main, OrbitalStrikeBulletType strike){
+        float wx = unit.x + Angles.trnsx(unit.rotation - 90f, main.weapon.x, main.weapon.y);
+        float wy = unit.y + Angles.trnsy(unit.rotation - 90f, main.weapon.x, main.weapon.y);
+        float maxR = strike.range > 0f ? strike.range : strike.speed * strike.lifetime;
+        float dist = Mathf.dst(wx, wy, unit.aimX, unit.aimY);
+        float clamped = Math.min(dist, maxR);
+        float ang = Angles.angle(wx, wy, unit.aimX, unit.aimY);
+        float tx = wx + Angles.trnsx(ang, clamped);
+        float ty = wy + Angles.trnsy(ang, clamped);
+
+        boolean ready = isAnchored(unit) && main.warmup >= main.weapon.minWarmup;
+        Color col = ready ? energyColor : Color.lightGray;
+        float alpha = ready ? (0.45f + Mathf.absin(Time.time, 5f, 0.25f)) : 0.25f;
+
+        Draw.z(Layer.overlayUI);
+        Draw.color(col, alpha);
+        Lines.stroke(ready ? 1.5f : 1.1f);
+        Lines.dashCircle(tx, ty, strike.strikeRadius);
+        for(int i = 0; i < 4; i++){
+            float a = i * 90f + Time.time * (ready ? 0.8f : 0.2f);
+            Lines.lineAngle(
+                tx + Angles.trnsx(a, strike.strikeRadius * 0.45f),
+                ty + Angles.trnsy(a, strike.strikeRadius * 0.45f),
+                a, strike.strikeRadius * 0.4f
+            );
+        }
+        Draw.alpha(alpha * 0.22f);
+        Fill.circle(tx, ty, strike.strikeRadius);
+        Draw.reset();
     }
 
     private static Color floorColor(float x, float y){
