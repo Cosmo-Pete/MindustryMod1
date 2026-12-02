@@ -1,9 +1,9 @@
 package orbitalfortress.ui;
 
 import arc.*;
-import arc.scene.ui.*;
-import arc.scene.ui.layout.*;
 import arc.math.*;
+import arc.scene.ui.layout.*;
+import arc.util.*;
 import mindustry.game.*;
 import mindustry.game.EventType.*;
 import mindustry.gen.*;
@@ -25,6 +25,10 @@ public class OFSandboxMenu{
     public static void init(){
         if(headless) return;
         Events.on(ClientLoadEvent.class, e -> buildHud());
+        Events.on(ResetEvent.class, e -> {
+            expanded = false;
+            spawnEnemy = false;
+        });
     }
 
     private static boolean available(){
@@ -34,15 +38,20 @@ public class OFSandboxMenu{
     private static void buildHud(){
         ui.hudGroup.fill(root -> {
             root.name = "of-sandbox-menu";
-            root.left().bottom().marginLeft(10f).marginBottom(10f);
+            root.left().bottom()
+                .marginLeft(Core.scene.marginLeft + 10f)
+                .marginBottom(Core.scene.marginBottom + 10f);
             root.visible(OFSandboxMenu::available);
 
             root.table(Tex.buttonEdge3, panel -> {
                 panel.defaults().pad(2f);
+                final boolean[] lastExpanded = {!expanded};
                 panel.button("", Styles.togglet, () -> {
                     expanded = !expanded;
                     rebuildContent(panel);
                 }).height(38f).minWidth(138f).update(b -> {
+                    if(lastExpanded[0] == expanded) return;
+                    lastExpanded[0] = expanded;
                     b.setText(Core.bundle.get(expanded ? "orbital-rail-fortress.sandbox.hide" : "orbital-rail-fortress.sandbox.open"));
                     b.setChecked(expanded);
                 }).row();
@@ -60,8 +69,12 @@ public class OFSandboxMenu{
         body.defaults().growX().pad(2f);
 
         // Team selector: player team vs wave enemy team
+        final int[] lastTeamKey = {-1};
         body.button("", Styles.togglet, () -> spawnEnemy = !spawnEnemy).height(34f).update(b -> {
             Team t = targetTeam();
+            int key = (spawnEnemy ? 1 : 0) | (t.id << 1);
+            if(lastTeamKey[0] == key) return;
+            lastTeamKey[0] = key;
             b.setText((spawnEnemy ? "[scarlet]" : "[accent]") + Core.bundle.format("orbital-rail-fortress.sandbox.team", t.localized()));
             b.setChecked(spawnEnemy);
         }).row();
@@ -77,7 +90,7 @@ public class OFSandboxMenu{
         for(UnitType type : tanks){
             body.button(b -> {
                 b.left();
-                b.image(type.uiIcon).size(24f).padRight(6f);
+                b.image(type.uiIcon).scaling(Scaling.fit).size(28f).padRight(6f);
                 b.add(type.localizedName).left().growX();
             }, Styles.defaultt, () -> spawnTank(type)).height(36f).minWidth(210f).row();
         }
@@ -92,7 +105,8 @@ public class OFSandboxMenu{
     private static Team targetTeam(){
         Team playerTeam = player != null ? player.team() : state.rules.defaultTeam;
         if(!spawnEnemy) return playerTeam;
-        return state.rules.waveTeam != playerTeam ? state.rules.waveTeam : Team.crux;
+        if(state.rules.waveTeam != playerTeam) return state.rules.waveTeam;
+        return playerTeam != Team.crux ? Team.crux : Team.sharded;
     }
 
     private static void spawnTank(UnitType type){
@@ -111,7 +125,7 @@ public class OFSandboxMenu{
         Team team = player.team();
         Groups.unit.each(u -> u.team == team, u -> {
             u.health = u.maxHealth;
-            u.shield = Math.max(u.shield, 0f);
+            u.clearStatuses();
         });
     }
 

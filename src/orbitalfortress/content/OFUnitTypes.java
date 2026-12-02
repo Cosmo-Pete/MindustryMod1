@@ -11,10 +11,7 @@ import mindustry.entities.abilities.*;
 import mindustry.entities.pattern.*;
 import mindustry.gen.*;
 import mindustry.type.*;
-import mindustry.type.unit.*;
 import mindustry.type.weapons.*;
-import mindustry.world.blocks.units.*;
-import mindustry.world.blocks.units.UnitAssembler.*;
 import orbitalfortress.entities.*;
 import orbitalfortress.type.*;
 import orbitalfortress.type.OFTankUnitType.*;
@@ -22,6 +19,36 @@ import orbitalfortress.type.OFTankUnitType.*;
 public class OFUnitTypes{
     public static UnitType solaris;
     public static SiegeTankUnitType hyperion, seraphim, valkyrie, aurelius;
+
+    /** Shared front twin-gun turret factory for Seraphim and Valkyrie. */
+    static Weapon createFrontGun(String spriteName, float wx, float wy, float wShootY, float wReload,
+                                 float bulletSpeed, float bulletDamage, float bulletLifetime, boolean hitsAir){
+        return new Weapon(spriteName){{
+            x = wx;
+            y = wy;
+            mirror = true;
+            alternate = true;
+            useAttackRange = false;
+            rotate = true;
+            rotateSpeed = 6f;
+            reload = wReload;
+            shootY = wShootY;
+            recoil = 1.5f;
+            inaccuracy = 2f;
+            shootSound = Sounds.shoot;
+            shoot = new ShootAlternate(3.5f);
+
+            bullet = new BasicBulletType(bulletSpeed, bulletDamage){{
+                width = 7f;
+                height = 14f;
+                lifetime = bulletLifetime;
+                collidesAir = hitsAir;
+                backColor = hitColor = Color.valueOf("ffb33f");
+                frontColor = Color.white;
+                hitEffect = Fx.hitBulletColor;
+            }};
+        }};
+    }
 
     /**
      * Adds mirrored anchor legs that are invisible (zero size, tucked under the hull) while driving and slide out,
@@ -32,12 +59,13 @@ public class OFUnitTypes{
         Vec2[] feet = new Vec2[hips.length];
         for(int i = 0; i < hips.length; i++){
             float hx = hips[i][0], hy = hips[i][1], dir = dirs[i];
+            float d = hips.length <= 1 ? 0f : 0.28f * i / (hips.length - 1);
             feet[i] = new Vec2().trns(dir, legLength).add(hx, hy);
             type.parts.add(new RegionPart(suffix){{
                 mirror = true;
                 under = true;
-                progress = PartProgress.warmup.curve(Interp.pow2Out);
-                growProgress = PartProgress.warmup.curve(Interp.pow3Out);
+                progress = PartProgress.warmup.compress(d, 0.72f + d).curve(Interp.pow2Out);
+                growProgress = PartProgress.warmup.compress(d, 0.60f + d).curve(Interp.pow3Out);
                 x = hx - inset;
                 y = hy;
                 xScl = yScl = 0f;
@@ -138,11 +166,13 @@ public class OFUnitTypes{
                 x = -17f;
                 y = -6.875f;
                 mirror = false;
+                useAttackRange = false;
                 shootY = 9.5f;
                 reload = 7f;
                 rotateSpeed = 8f;
                 targetInterval = 6f;
                 targetSwitchInterval = 10f;
+                shootSound = Sounds.shootSegment;
                 color = Color.valueOf("8fd8ff");
 
                 bullet = new BulletType(){{
@@ -193,33 +223,11 @@ public class OFUnitTypes{
                 new TreadAnim(23.5f, -25.5f, 5)
             };
 
-            // 8 anchors (4 per side, mirrored). Leg sprite points 33.8 degrees from +x when unrotated,
-            // its center is the hip joint. Stowed: retracted to zero size deep under the hull, so nothing shows
-            // while driving. Deploying: they slide out of the hull, grow to full size and unfold.
-            float legBaseAngle = 33.8f, stowedDir = -100f;
-            float[][] hips = {{37.4f, -18f}, {42f, -7.8f}, {42.5f, 2.4f}, {39.9f, 12.6f}};
-            float[] deployedDir = {8f, 24f, 38f, 52f};
-            float legLength = 20f;
-            anchorFeet = new Vec2[hips.length];
-
-            for(int i = 0; i < hips.length; i++){
-                float hx = hips[i][0], hy = hips[i][1], dir = deployedDir[i];
-                anchorFeet[i] = new Vec2().trns(dir, legLength).add(hx, hy);
-
-                parts.add(new RegionPart("-leg"){{
-                    mirror = true;
-                    under = true;
-                    progress = PartProgress.warmup.curve(Interp.pow2Out);
-                    growProgress = PartProgress.warmup.curve(Interp.pow3Out);
-                    x = hx - 16f;
-                    y = hy;
-                    xScl = yScl = 0f;
-                    growX = growY = 1f;
-                    rotation = stowedDir - legBaseAngle;
-                    moveX = 16f;
-                    moveRot = dir - stowedDir;
-                }});
-            }
+            // 8 anchors (4 per side, mirrored).
+            deploySpeed = 1f / 40f;
+            addAnchorLegs(this, "-leg", 33.8f, 20f, 16f,
+                new float[][]{{37.4f, -18f}, {42f, -7.8f}, {42.5f, 2.4f}, {39.9f, 12.6f}},
+                new float[]{8f, 24f, 38f, 52f});
 
             // Main weapon: the Hyperion plasma projector, the golden reactor turret in the middle of the hull
             // (sprite hyperion-reactor.png, pivot at its centre). Only the turret traverses; the anchored hull stays put.
@@ -238,6 +246,7 @@ public class OFUnitTypes{
                 reload = 60f * 8f;
                 shoot.firstShotDelay = 60f * 4f;
                 minWarmup = 0.94f;
+                linearWarmup = true;
                 shootWarmupSpeed = 0.025f;
                 recoil = 0f;
                 shake = 2f;
@@ -275,6 +284,7 @@ public class OFUnitTypes{
                 y = -5.2f;
                 mirror = true;
                 alternate = true;
+                useAttackRange = false;
                 rotate = true;
                 rotateSpeed = 2.5f;
                 reload = 40f;
@@ -397,30 +407,7 @@ public class OFUnitTypes{
             }});
 
             // Two twin guns at the front cover the blind spot under the artillery: fast shells, also hit aircraft.
-            weapons.add(new Weapon("orbital-rail-fortress-seraphim-gun"){{
-                x = 23.6f;
-                y = 9.3f;
-                mirror = true;
-                alternate = true;
-                rotate = true;
-                rotateSpeed = 6f;
-                reload = 14f;
-                shootY = 8.2f;
-                recoil = 1.5f;
-                inaccuracy = 2f;
-                shootSound = Sounds.shoot;
-                shoot = new ShootAlternate(3.5f);
-
-                bullet = new BasicBulletType(9f, 75f){{
-                    width = 7f;
-                    height = 14f;
-                    lifetime = 30f;
-                    collidesAir = true;
-                    backColor = hitColor = Color.valueOf("ffb33f");
-                    frontColor = Color.white;
-                    hitEffect = Fx.hitBulletColor;
-                }};
-            }});
+            weapons.add(createFrontGun("orbital-rail-fortress-seraphim-gun", 23.6f, 9.3f, 8.2f, 14f, 9f, 75f, 30f, true));
         }};
 
         // T10 missile citadel. Sprites: valkyrie.png (hull 328x230 px), valkyrie-leg.png, valkyrie-cover.png (armoured
@@ -457,17 +444,18 @@ public class OFUnitTypes{
                 new float[][]{{36.4f, -18.3f}, {40f, -7.7f}, {40.5f, 2.9f}, {37.8f, 13.4f}},
                 new float[]{22f, 31f, 38f, 45f});
 
-            // missile block hatches: closed while driving, slide out and fold away when anchoring
+            // missile block hatches: closed while driving, slide cleanly to the side armor rim when anchoring
             parts.add(new RegionPart("-cover"){{
                 mirror = true;
-                x = 25.3f;
+                x = 25.5f;
                 y = -9.6f;
-                progress = PartProgress.warmup.curve(Interp.smooth);
-                moveX = 14f;
-                growX = -0.7f;
+                progress = PartProgress.warmup.compress(0.15f, 0.9f).curve(Interp.smooth);
+                moveX = 8.5f;
+                growX = -0.92f;
+                growY = -0.08f;
             }});
 
-            // Main weapon: swarm of 48 homing micro-missiles out of the 8 missile blocks (48 cells), only anchored.
+            // Main weapon: swarm of 72 homing micro-missiles out of the 8 missile blocks (8 x 3x3 = 72 cells), only anchored.
             // Each missile leaves its own cell (flash + smoke); cells go dark and relight one by one while reloading.
             weapons.add(new MissilePodWeapon(){{
                 x = 0f;
@@ -483,26 +471,30 @@ public class OFUnitTypes{
                 velocityRnd = 0.25f;
                 shake = 1f;
                 shootSound = OFSounds.missile;
-                shoot.shotDelay = 2.5f; // one missile per cell
+                shoot.shotDelay = 1.8f; // one missile per cell
 
-                // 8 blocks x 6 cells (2 columns x 3 rows) = 48 cells, one missile each
-                float[][] pods = {{30.1f, -12.8f}, {21.1f, -15.2f}, {30.1f, -3.8f}, {20.7f, -5.8f}};
-                float[] c = new float[pods.length * 2 * 6 * 2];
+                // 8 blocks x 9 cells (3x3 skewed grid matching valkyrie.png) = 72 cells
+                float[][] pods = {{22.58f, -5.83f}, {30.72f, -3.50f}, {22.58f, -14.78f}, {30.55f, -12.33f}};
+                float[] c = new float[pods.length * 2 * 9 * 2];
                 int k = 0;
-                for(int cell = 0; cell < 6; cell++){
-                    for(float[] pod : pods){
-                        for(int side : new int[]{1, -1}){
-                            c[k++] = side * (pod[0] + (cell % 2 == 0 ? -2.4f : 2.4f));
-                            c[k++] = pod[1] + (1 - cell / 2) * 2.5f;
+                for(int row = -1; row <= 1; row++){
+                    for(int col = -1; col <= 1; col++){
+                        for(float[] pod : pods){
+                            float cx = pod[0] + col * 1.88f - row * 0.02f;
+                            float cy = pod[1] + col * 0.52f - row * 2.02f;
+                            for(int side : new int[]{1, -1}){
+                                c[k++] = side * cx;
+                                c[k++] = cy;
+                            }
                         }
                     }
                 }
                 cells = c;
-                cellRadius = 1.15f;
+                cellRadius = 0.85f;
 
-                bullet = new MissileBulletType(3.6f, 55f){{
-                    lifetime = 172f; // ~620 units (77 tiles)
-                    splashDamage = 45f;
+                bullet = new MissileBulletType(3.7f, 38f){{
+                    lifetime = 172f; // ~635 units (79 tiles)
+                    splashDamage = 32f;
                     splashDamageRadius = 22f;
                     homingPower = 0.09f;
                     homingRange = 300f;
@@ -527,6 +519,7 @@ public class OFUnitTypes{
                 y = 0f;
                 shootY = 28.6f;
                 mirror = false;
+                useAttackRange = false;
                 rotate = true;
                 rotateSpeed = 2f;
                 rotationLimit = 24f;
@@ -543,8 +536,10 @@ public class OFUnitTypes{
                     pierce = true;
                     pierceBuilding = true;
                     pierceCap = 4;
-                    backColor = hitColor = Color.valueOf("ffb33f");
+                    backColor = trailColor = hitColor = Color.valueOf("ffb33f");
                     frontColor = Color.white;
+                    trailLength = 7;
+                    trailWidth = 2.4f;
                     shootEffect = Fx.shootBig;
                     smokeEffect = Fx.shootBigSmoke;
                     hitEffect = Fx.hitBulletBig;
@@ -552,29 +547,7 @@ public class OFUnitTypes{
             }});
 
             // Two front guns cover the bow.
-            weapons.add(new Weapon("orbital-rail-fortress-valkyrie-gun"){{
-                x = 22.1f;
-                y = 8.2f;
-                mirror = true;
-                alternate = true;
-                rotate = true;
-                rotateSpeed = 6f;
-                reload = 16f;
-                shootY = 8.4f;
-                recoil = 1.5f;
-                inaccuracy = 2f;
-                shootSound = Sounds.shoot;
-                shoot = new ShootAlternate(3.5f);
-
-                bullet = new BasicBulletType(8.5f, 70f){{
-                    width = 7f;
-                    height = 14f;
-                    lifetime = 32f;
-                    backColor = hitColor = Color.valueOf("ffb33f");
-                    frontColor = Color.white;
-                    hitEffect = Fx.hitBulletColor;
-                }};
-            }});
+            weapons.add(createFrontGun("orbital-rail-fortress-valkyrie-gun", 22.1f, 8.2f, 8.4f, 16f, 8.5f, 70f, 32f, false));
         }};
 
         // T11 land-dreadnought, a slow mobile base. Sprites: aurelius.png (hull 413x458 px, front up), aurelius-cannon.png
@@ -669,6 +642,8 @@ public class OFUnitTypes{
                     frontColor = Color.white;
                     trailLength = 14;
                     trailWidth = 3f;
+                    trailEffect = Fx.artilleryTrail;
+                    trailInterval = 3f;
                     hitShake = 8f;
                     hitEffect = Fx.massiveExplosion;
                     despawnEffect = Fx.massiveExplosion;
@@ -683,6 +658,7 @@ public class OFUnitTypes{
                 x = 34.1f;
                 y = 38.8f;
                 mirror = true;
+                useAttackRange = false;
                 rotate = true;
                 rotateSpeed = 3f;
                 reload = 90f;
@@ -709,31 +685,48 @@ public class OFUnitTypes{
                 }};
             }});
 
-            // 3. Missile blocks built into the side armour (4 blocks x 16 cells): swarms of homing micro-missiles,
-            //    also while driving. Cells go dark as they launch and relight while reloading.
-            float[][] podDefs = {{34.1f, 1.2f, 0f}, {32.1f, -19.8f, 45f}};
-            for(float[] pod : podDefs){
+            // 3. Missile blocks built into the side armour: 2x front (3x5 = 15 cells each) + 2x rear diamond
+            //    (4x4 = 16 cells each) = 62 cells total, aligned to aurelius.png warheads. Fires while driving too.
+            for(int podIdx = 0; podIdx < 2; podIdx++){
+                boolean isRear = podIdx == 1;
                 weapons.add(new MissilePodWeapon(){{
-                    x = pod[0];
-                    y = pod[1];
+                    x = isRear ? 31.0f : 35.3f;
+                    y = isRear ? -19.3f : 1.3f;
                     mirror = true;
+                    alternate = false;
+                    useAttackRange = false;
                     rotate = false;
                     shootCone = 360f;
-                    reload = 60f * 3f;
+                    reload = 60f * 1.5f; // UnitType.init() doubles reload for mirrored weapons -> 3 s actual reload
                     inaccuracy = 25f;
                     velocityRnd = 0.2f;
                     shootSound = OFSounds.missile;
-                    shoot.shotDelay = 3f; // one missile per cell: 16 per block
+                    shoot.shotDelay = 3f;
+                    cellRadius = 0.95f;
 
-                    // 4x4 grid; the rear blocks are turned 45 degrees (diamond pods in the art)
-                    float[] c = new float[32];
-                    for(int i = 0; i < 16; i++){
-                        float cx = (i % 4 - 1.5f) * 2.6f, cy = (1.5f - i / 4) * 2.6f;
-                        arc.util.Tmp.v1.set(cx, cy).rotate(pod[2]);
-                        c[i * 2] = arc.util.Tmp.v1.x;
-                        c[i * 2 + 1] = arc.util.Tmp.v1.y;
+                    if(!isRear){
+                        // 3 columns x 5 rows = 15 cells centered around (35.3, 1.3)
+                        float[] c = new float[15 * 2];
+                        int idx = 0;
+                        for(int r = 0; r < 5; r++){
+                            for(int col = 0; col < 3; col++){
+                                c[idx++] = (col - 1) * 2.70f;
+                                c[idx++] = (2 - r) * 2.57f;
+                            }
+                        }
+                        cells = c;
+                    }else{
+                        // 4x4 diamond grid = 16 cells relative to (31.0, -19.3)
+                        float[] c = new float[16 * 2];
+                        int idx = 0;
+                        for(int r = 0; r < 4; r++){
+                            for(int col = 0; col < 4; col++){
+                                c[idx++] = (30.42f + col * 2.07f - r * 1.70f) - 31.0f;
+                                c[idx++] = (-13.62f - col * 1.85f - r * 1.94f) - (-19.3f);
+                            }
+                        }
+                        cells = c;
                     }
-                    cells = c;
 
                     bullet = new MissileBulletType(3.4f, 40f){{
                         lifetime = 153f; // ~520 units (65 tiles)
@@ -765,10 +758,13 @@ public class OFUnitTypes{
                     y = -38.6f;
                     shootX = sx;
                     mirror = true;
+                    alternate = false;
+                    useAttackRange = false;
                     shootY = 6.4f;
-                    reload = 8f + offset;
+                    reload = 4f + offset * 0.5f; // UnitType.init() doubles reload for mirrored weapons
                     targetInterval = 6f;
                     targetSwitchInterval = 10f;
+                    shootSound = Sounds.shootSegment;
                     color = Color.valueOf("8fd8ff");
                     bullet = new BulletType(){{
                         shootEffect = Fx.sparkShoot;
@@ -779,10 +775,5 @@ public class OFUnitTypes{
                 }});
             }
         }};
-
-        // Built in the vanilla Tank Assembler (Erekir), from 2 Conquers plus walls.
-        ((UnitAssembler)Blocks.tankAssembler).plans.add(
-            new AssemblerUnitPlan(solaris, 60f * 60f * 5f, PayloadStack.list(UnitTypes.conquer, 2, Blocks.carbideWallLarge, 30))
-        );
     }
 }

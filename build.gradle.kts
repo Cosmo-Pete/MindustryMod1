@@ -6,6 +6,10 @@ sourceSets.main{
     java.setSrcDirs(listOf("src"))
 }
 
+sourceSets.test{
+    java.setSrcDirs(listOf("test"))
+}
+
 // Mindustry version to depend on.
 // Valid values:
 // - latest: depend on the latest release of mindustry
@@ -53,6 +57,13 @@ java{
 
 dependencies{
     compileOnly(if(mindustryVersion == "be") "Anuken:MindustryBuilds:latest" else "Anuken:Mindustry:$mindustryVersion")
+    testImplementation(if(mindustryVersion == "be") "Anuken:MindustryBuilds:latest" else "Anuken:Mindustry:$mindustryVersion")
+    testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+tasks.test{
+    useJUnitPlatform()
 }
 
 tasks.jar{

@@ -25,6 +25,15 @@ import static mindustry.Vars.*;
  * and exhaust points that puff smoke while the tank drives.
  */
 public class OFTankUnitType extends TankUnitType{
+    private static final Color
+        trackCleatColor = Color.valueOf("1b1d24"),
+        debrisGold = Color.valueOf("e8b634"),
+        debrisSilver = Color.valueOf("d9dee4"),
+        debrisSpark = Color.valueOf("ffb33f"),
+        exhaustHot = Color.valueOf("ffb33f"),
+        exhaustSmoke = Color.valueOf("6d727c"),
+        radarArcColor = Color.valueOf("8fd8ff");
+
     public TreadAnim[] treadAnims = {};
     /** Sprite pixels the tread pattern scrolls per world unit driven. */
     public float treadScrollSpeed = 1f;
@@ -36,32 +45,45 @@ public class OFTankUnitType extends TankUnitType{
     /** How many debris shards and secondary explosions when the tank is destroyed. */
     public int debrisCount = 18, secondaryExplosions = 5;
 
-    /** Dark tread marks pressed into the ground; they fade out slowly. */
-    public Effect trackEffect = new Effect(60f * 7f, e -> {
-        Draw.color(Color.black);
-        Draw.alpha(0.22f * e.fout());
-        Fill.rect(e.x, e.y, e.data instanceof Float w ? w : 6f, 2.2f, e.rotation);
+    private Float boxedTrackWidth;
+
+    /** Twin-ribbed tread marks pressed into the ground; they fade out slowly. */
+    public Effect trackEffect = new Effect(60f * 8f, e -> {
+        float w = e.data instanceof Float fw ? fw : 6f;
+        Draw.color(Color.black, 0.24f * e.fout());
+        Fill.rect(e.x, e.y, w, 2.4f, e.rotation);
+        Draw.color(trackCleatColor, 0.22f * e.fout());
+        Tmp.v1.trns(e.rotation, w * 0.28f, 0f);
+        Fill.rect(e.x + Tmp.v1.x, e.y + Tmp.v1.y, w * 0.34f, 1.3f, e.rotation);
+        Fill.rect(e.x - Tmp.v1.x, e.y - Tmp.v1.y, w * 0.34f, 1.3f, e.rotation);
         Draw.reset();
     }).layer(Layer.debris - 0.5f);
 
-    public Effect debrisEffect = new Effect(110f, 400f, e -> {
-        Angles.randLenVectors(e.id, (int)e.rotation, 6f + e.finpow() * 70f, (x, y) -> {
-            float size = 1.4f + Mathf.randomSeed(e.id + (long)(x * 31f), 0f, 2.6f);
-            Draw.color(Mathf.randomSeed(e.id + (long)(y * 17f)) < 0.35f ? Color.valueOf("e8b634") : Color.valueOf("d9dee4"), Color.darkGray, e.fin());
+    public Effect debrisEffect = new Effect(120f, 420f, e -> {
+        Angles.randLenVectors(e.id, (int)e.rotation, 6f + e.finpow() * 76f, (x, y) -> {
+            float size = 1.6f + Mathf.randomSeed(e.id + (long)(x * 31f), 0f, 2.8f);
+            boolean gold = Mathf.randomSeed(e.id + (long)(y * 17f)) < 0.35f;
+            Draw.color(gold ? debrisGold : debrisSilver, Color.darkGray, e.fin());
             Draw.alpha(e.fout());
-            Fill.square(e.x + x, e.y + y, size * e.fout() + 0.4f, e.time * 6f + x * 10f);
+            float ang = e.time * (5f + Mathf.randomSeed(e.id + (long)x, 4f)) + x * 10f;
+            Fill.rect(e.x + x, e.y + y, size * 1.5f * e.fout() + 0.5f, size * 0.9f * e.fout() + 0.4f, ang);
         });
+        Draw.blend(Blending.additive);
+        Draw.color(debrisSpark, 0.55f * e.fout());
+        Angles.randLenVectors(e.id + 77, Math.max(6, (int)(e.rotation * 0.5f)), 8f + e.finpow() * 55f, (x, y) ->
+            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 4.5f * e.fout()));
+        Draw.blend();
         Draw.reset();
     });
     /** Exhaust outlets (world units, x right / y forward); smoke drifts backward while moving. */
     public Vec2[] exhausts = {};
     public float exhaustChance = 0.25f;
 
-    public Effect exhaustEffect = new Effect(55f, e -> {
-        Draw.color(Color.valueOf("5c5f66"), Color.valueOf("a7abb3"), e.fin());
+    public Effect exhaustEffect = new Effect(60f, e -> {
+        Draw.color(exhaustHot, exhaustSmoke, Mathf.clamp(e.fin() * 3.5f));
         Draw.alpha(0.55f * e.fout());
-        Angles.randLenVectors(e.id, 2, 1f + e.finpow() * 7f, e.rotation, 20f, (x, y) ->
-            Fill.circle(e.x + x, e.y + y, 0.8f + e.fin() * 2.6f));
+        Angles.randLenVectors(e.id, 3, 1.2f + e.finpow() * 8.5f, e.rotation, 24f, (x, y) ->
+            Fill.circle(e.x + x, e.y + y, 0.8f + e.fin() * 2.9f));
         Draw.reset();
     });
 
@@ -92,6 +114,12 @@ public class OFTankUnitType extends TankUnitType{
 
     public OFTankUnitType(String name){
         super(name);
+    }
+
+    @Override
+    public void init(){
+        super.init();
+        boxedTrackWidth = trackWidth;
     }
 
     @Override
@@ -130,20 +158,21 @@ public class OFTankUnitType extends TankUnitType{
     @Override
     public void update(Unit unit){
         super.update(unit);
-        if(!headless && trackPoints.length > 0 && unit.moving() && !unit.inFogTo(mindustry.Vars.player.team())){
+        boolean visible = !headless && (player == null || !unit.inFogTo(player.team()));
+        if(visible && trackPoints.length > 0 && unit.moving()){
             float dist = unit instanceof Tankc tank ? tank.treadTime() : Time.time;
             int step = (int)(dist / trackInterval);
             if(step != (int)((dist - unit.deltaLen()) / trackInterval)){
                 for(Vec2 p : trackPoints){
                     for(int side : Mathf.signs){
                         Tmp.v1.set(p.x * side, p.y).rotate(unit.rotation - 90f).add(unit);
-                        trackEffect.at(Tmp.v1.x, Tmp.v1.y, unit.rotation, (Object)trackWidth);
+                        trackEffect.at(Tmp.v1.x, Tmp.v1.y, unit.rotation, boxedTrackWidth);
                         if(Mathf.chance(0.5f)) Effect.floorDustAngle(treadEffect, Tmp.v1.x, Tmp.v1.y, unit.rotation + 180f);
                     }
                 }
             }
         }
-        if(exhausts.length > 0 && unit.moving() && Mathf.chanceDelta(exhaustChance)){
+        if(visible && exhausts.length > 0 && Mathf.chanceDelta(unit.moving() ? exhaustChance : exhaustChance * 0.16f)){
             Vec2 ex = exhausts[Mathf.random(exhausts.length - 1)];
             Tmp.v1.set(ex).rotate(unit.rotation - 90f).add(unit);
             exhaustEffect.at(Tmp.v1.x, Tmp.v1.y, unit.rotation + 180f);
@@ -170,14 +199,26 @@ public class OFTankUnitType extends TankUnitType{
 
     @Override
     public void draw(Unit unit){
-        super.draw(unit);
-        if(spinners.length == 0) return;
         float z = Draw.z();
+        super.draw(unit);
+        if(spinners.length == 0 || (player != null && unit.inFogTo(player.team()))){
+            Draw.z(z);
+            return;
+        }
+        if(unit.isAdded()) Draw.z(groundLayer + 0.02f);
         applyColor(unit);
         for(Spinner sp : spinners){
             if(sp.region == null || !sp.region.found()) continue;
             Tmp.v1.set(sp.x, sp.y).rotate(unit.rotation - 90f).add(unit);
-            Draw.rect(sp.region, Tmp.v1.x, Tmp.v1.y, unit.rotation - 90f + Time.time * sp.speed + unit.id * 37f);
+            float spinAng = unit.rotation - 90f + Time.time * sp.speed + unit.id * 37f;
+            Draw.rect(sp.region, Tmp.v1.x, Tmp.v1.y, spinAng);
+            // subtle sweeping radar scan arc
+            Draw.blend(Blending.additive);
+            Draw.color(radarArcColor, 0.22f + 0.12f * Mathf.absin(Time.time, 8f, 1f));
+            Lines.stroke(1.1f);
+            Lines.arc(Tmp.v1.x, Tmp.v1.y, 10.5f, 0.22f, spinAng + 50f);
+            Draw.blend();
+            applyColor(unit);
         }
         Draw.reset();
         Draw.z(z);

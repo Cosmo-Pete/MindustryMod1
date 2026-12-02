@@ -7,11 +7,14 @@ import arc.math.*;
 import arc.math.geom.*;
 import arc.util.*;
 import mindustry.entities.*;
+import mindustry.entities.units.*;
 import mindustry.graphics.*;
 import mindustry.world.blocks.units.*;
 
+import static mindustry.Vars.*;
+
 /**
- * 11x11 unit factory with an animated assembly line.
+ * Large unit factory (11x11 Orbital Foundry / 13x13 Dreadnought Dock) with an animated assembly line.
  * <ul>
  *     <li>The unit is printed layer by layer from its rear: faint hologram for the unbuilt part, scan line at the front.</li>
  *     <li>A gantry crane rides the rails above the bay and follows the build front; its trolley welds back and forth.</li>
@@ -24,6 +27,8 @@ import mindustry.world.blocks.units.*;
  * All offsets below are world units from the block centre.
  */
 public class OrbitalFoundry extends UnitFactory{
+    private static final Color weldSparkColor = Color.valueOf("bfe9ff");
+
     /** Layout offsets (world units). Left at -1 they are derived from the block size in {@link #init()},
      * matching the sprite generator (frame 44 px, corner towers 96 px, ports 96 px wide). */
     public float towerOffset = -1f, beaconOffset = -1f;
@@ -44,7 +49,7 @@ public class OrbitalFoundry extends UnitFactory{
     public TextureRegion armUpperRegion, armLowerRegion, armJointRegion, armBaseRegion, armHeadRegion;
 
     public Effect weldEffect = new Effect(14f, e -> {
-        Draw.color(Color.white, Color.valueOf("bfe9ff"), e.fin());
+        Draw.color(Color.white, weldSparkColor, e.fin());
         Lines.stroke(e.fout() * 1.2f);
         Angles.randLenVectors(e.id, 5, 1f + e.fin() * 7f, (x, y) ->
             Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), e.fout() * 2.5f));
@@ -97,6 +102,27 @@ public class OrbitalFoundry extends UnitFactory{
         radarRegion = Core.atlas.find(name + "-radar");
     }
 
+    @Override
+    public void drawPlanRegion(BuildPlan plan, Eachable<BuildPlan> list){
+        super.drawPlanRegion(plan, list);
+        float px = plan.drawx(), py = plan.drawy();
+        if(doorRegion.found()){
+            for(int p = 0; p < 4; p++){
+                float a = p * 90f;
+                for(int s : Mathf.signs){
+                    Tmp.v1.set(doorDepth, s * doorHalf).rotate(a);
+                    Draw.rect(doorRegion, px + Tmp.v1.x, py + Tmp.v1.y,
+                        doorRegion.width * doorRegion.scl(), -s * doorRegion.height * doorRegion.scl(), a);
+                }
+            }
+        }
+        if(gantryRegion.found()){
+            float rot = plan.rotation * 90f - 90f;
+            Tmp.v1.set(0f, -gantryTravel).rotate(rot);
+            Draw.rect(gantryRegion, px + Tmp.v1.x, py + Tmp.v1.y, plan.rotation * 90f + 90f);
+        }
+    }
+
     public class OrbitalFoundryBuild extends UnitFactoryBuild{
         /** 0..1, how busy the foundry looks (eases in and out). */
         public float work;
@@ -109,25 +135,104 @@ public class OrbitalFoundry extends UnitFactory{
         private final TextureRegion built = new TextureRegion();
         /** Current welding-head position of each arm, relative to the block centre. */
         private final Vec2[] armTips = {new Vec2(), new Vec2(), new Vec2(), new Vec2()};
+        private final Vec2[] armTargets = {new Vec2(), new Vec2(), new Vec2(), new Vec2()};
         private boolean armsInit, doorsOpening;
-        private float frontY, halfW;
+        private float frontY, halfW, halfH, unitScale = 1f;
+
+        private void updateAssemblyMetrics(UnitPlan plan){
+            if(plan == null || headless){
+                halfW = 0f;
+                halfH = 0f;
+                unitScale = 1f;
+                frontY = -gantryTravel;
+                return;
+            }
+            TextureRegion full = plan.unit.fullIcon;
+            float rawW = full.width * full.scl();
+            float rawH = full.height * full.scl();
+            float maxPit = size * 8f - 18f;
+            unitScale = Math.min(1f, maxPit / Math.max(1f, Math.max(rawW, rawH)));
+            halfW = rawW * unitScale / 2f;
+            halfH = rawH * unitScale / 2f;
+            float frac = Mathf.clamp(progress / plan.time);
+            frontY = Mathf.clamp(-halfH + 2f * halfH * frac, -gantryTravel, gantryTravel);
+        }
 
         @Override
         public void updateTile(){
             super.updateTile();
-            UnitPlan plan = currentPlan != -1 ? plans.get(currentPlan) : null;
+            UnitPlan plan = currentPlan >= 0 && currentPlan < plans.size ? plans.get(currentPlan) : null;
             float frac = plan != null ? Mathf.clamp(progress / plan.time) : 0f;
             boolean busy = plan != null && efficiency > 0f && payload == null;
             work = Mathf.approachDelta(work, busy ? 1f : 0f, 1f / 45f);
 
             float targetDoor = payload != null ? 1f : (busy && frac > 0.92f ? (frac - 0.92f) / 0.08f * 0.45f : 0f);
             boolean openingNow = targetDoor > 0.3f && doorOpen < 0.08f;
-            if(openingNow && !doorsOpening && !mindustry.Vars.headless){
+            if(openingNow && !doorsOpening && !headless){
                 mindustry.gen.Sounds.door.at(x, y, Mathf.random(0.95f, 1.05f), 0.35f);
             }
             doorsOpening = targetDoor > 0.3f;
             doorOpen = Mathf.approachDelta(doorOpen, targetDoor, 1f / 40f);
             radarRot += Time.delta * (0.6f + 1.8f * work);
+
+            if(headless) return;
+
+            updateAssemblyMetrics(plan);
+            float t = Time.time;
+            float rot = rotdeg() - 90f;
+
+            // update gantry position and sparks in simulation step so off-screen units stay synced
+            float gantryTarget = plan != null && work > 0.01f && payload == null ? Mathf.clamp(frontY, -gantryTravel, gantryTravel) : -gantryTravel;
+            boolean fastMove = Math.abs(gantryPos - gantryTarget) > 1.8f;
+            gantryPos = Mathf.approachDelta(gantryPos, gantryTarget, 0.65f);
+            if(fastMove && Mathf.chanceDelta(0.18f)){
+                float railX = (size * 4f - 6.5f) * Mathf.randomSign();
+                Tmp.v3.set(railX, gantryPos).rotate(rot).add(x, y);
+                weldEffect.at(Tmp.v3.x, Tmp.v3.y);
+            }
+            if(work > 0.35f && plan != null && payload == null && frac < 0.999f && Mathf.chanceDelta(0.16f * work)){
+                float maxTrolley = halfW > 0f ? Math.min(trolleyTravel, Math.max(8f, halfW * 0.65f)) : trolleyTravel;
+                float slide = Mathf.sin(t * 0.045f) * maxTrolley * work;
+                Tmp.v3.set(slide, frontY).rotate(rot).add(x, y);
+                weldEffect.at(Tmp.v3.x, Tmp.v3.y);
+            }
+
+            // update IK arm tips in simulation step
+            if(!armsInit){
+                for(int i = 0; i < 4; i++){
+                    Point2 d = Geometry.d8edge(i);
+                    armTips[i].set(d.x, d.y).scl(armOffset * 0.55f);
+                }
+                armsInit = true;
+            }
+            float reach = armUpper + armLower;
+            float minReach = Math.abs(armUpper - armLower) + 1.5f;
+            float targetHalfW = halfW > 0f ? Math.max(10f, halfW * 0.68f) : armOffset * 0.7f;
+            for(int i = 0; i < 4; i++){
+                Point2 d = Geometry.d8edge(i);
+                float bx = d.x * armOffset, by = d.y * armOffset;
+                float phase = i * 1.9f;
+                Vec2 target = armTargets[i];
+                if(plan != null && work > 0.01f && payload == null){
+                    Tmp.v1.set(bx, by).rotate(-rot);
+                    float sideX = Tmp.v1.x >= 0f ? 1f : -1f;
+                    float lx = sideX * Mathf.lerp(4f, targetHalfW, 0.5f + 0.5f * Mathf.sin(t * 0.055f + phase));
+                    float ly = Mathf.clamp(frontY, Tmp.v1.y - reach * 0.72f, Tmp.v1.y + reach * 0.72f)
+                        + Mathf.sin(t * 0.11f + phase) * 1.4f;
+                    target.set(lx, ly).rotate(rot);
+                    float distToTarget = Mathf.dst(bx, by, target.x, target.y);
+                    if(distToTarget > reach - 1.5f){
+                        float ang = Angles.angle(bx, by, target.x, target.y);
+                        target.set(bx + Angles.trnsx(ang, reach - 1.5f), by + Angles.trnsy(ang, reach - 1.5f));
+                    }else if(distToTarget < minReach){
+                        float ang = Angles.angle(bx, by, target.x, target.y);
+                        target.set(bx + Angles.trnsx(ang, minReach), by + Angles.trnsy(ang, minReach));
+                    }
+                }else{
+                    target.set(bx, by).scl(0.55f).add(Mathf.sin(t * 0.02f + phase) * 1.2f, Mathf.cos(t * 0.017f + phase) * 1.2f);
+                }
+                armTips[i].lerpDelta(target, 0.08f);
+            }
 
             // steam from the wall vents while working
             if(work > 0.3f && Mathf.chanceDelta(0.05f * work)){
@@ -139,9 +244,11 @@ public class OrbitalFoundry extends UnitFactory{
 
         @Override
         public void draw(){
+            float prevZ = Draw.z();
             float t = Time.time;
             float rot = rotdeg() - 90f; // unit sprite faces the output
-            UnitPlan plan = currentPlan != -1 ? plans.get(currentPlan) : null;
+            UnitPlan plan = currentPlan >= 0 && currentPlan < plans.size ? plans.get(currentPlan) : null;
+            updateAssemblyMetrics(plan);
 
             Draw.rect(region, x, y);
 
@@ -167,15 +274,9 @@ public class OrbitalFoundry extends UnitFactory{
             Draw.reset();
 
             // the unit being assembled (skip while a completed unit rolls out so holograms do not overlap it)
-            float halfH = 0f;
-            halfW = 0f;
             if(plan != null && payload == null){
-                TextureRegion full = plan.unit.fullIcon;
-                halfW = full.width * full.scl() / 2f;
-                halfH = full.height * full.scl() / 2f;
-                drawAssembly(full, rot, frac, halfH, t);
+                drawAssembly(plan.unit.fullIcon, rot, frac, t);
             }
-            frontY = Mathf.clamp(-halfH + 2f * halfH * frac, -gantryTravel, gantryTravel);
 
             Draw.z(Layer.blockOver);
             payRotation = rotdeg();
@@ -195,44 +296,47 @@ public class OrbitalFoundry extends UnitFactory{
                 }
             }
 
-            Draw.z(Layer.blockOver + 0.1f);
-            Draw.rect(topRegion, x, y);
-
-            // output chevrons, blinking while active or outputting
-            Draw.z(Layer.blockOver + 0.11f);
+            // output chevrons under topRegion (matches UnitFactory.icons/drawPlanRegion)
+            Draw.z(Layer.blockOver + 0.08f);
             Draw.rect(outRegion, x, y, rotdeg());
             if(work > 0.01f || payload != null || doorOpen > 0.05f){
                 Draw.blend(Blending.additive);
                 float outAlpha = (payload != null || doorOpen > 0.2f ? 0.9f : 0.45f * work) * Mathf.absin(t, 7f, 1f);
                 Draw.color(glowColor, outAlpha);
                 Draw.rect(outRegion, x, y, rotdeg());
-                // output safety strobes on port jambs while doors are open
-                if(doorOpen > 0.08f){
-                    float strobe = doorOpen * (0.4f + 0.6f * Mathf.absin(t, 4f, 1f));
-                    for(int s : Mathf.signs){
-                        Tmp.v1.set(size * 4f - 2.5f, s * 10.5f).rotate(rotdeg());
-                        Draw.color(glowColor, strobe);
-                        Fill.circle(x + Tmp.v1.x, y + Tmp.v1.y, 1.8f);
-                        Draw.color(Color.white, strobe * 0.7f);
-                        Fill.circle(x + Tmp.v1.x, y + Tmp.v1.y, 0.8f);
-                    }
+                Draw.blend();
+                Draw.color();
+            }
+
+            Draw.z(Layer.blockOver + 0.1f);
+            Draw.rect(topRegion, x, y);
+
+            // output safety strobes on port jambs above topRegion while doors are open
+            if(doorOpen > 0.08f){
+                Draw.z(Layer.blockOver + 0.12f);
+                Draw.blend(Blending.additive);
+                float strobe = doorOpen * (0.4f + 0.6f * Mathf.absin(t, 4f, 1f));
+                for(int s : Mathf.signs){
+                    Tmp.v1.set(size * 4f - 2.5f, s * 10.5f).rotate(rotdeg());
+                    Draw.color(glowColor, strobe);
+                    Fill.circle(x + Tmp.v1.x, y + Tmp.v1.y, 1.8f);
+                    Draw.color(Color.white, strobe * 0.7f);
+                    Fill.circle(x + Tmp.v1.x, y + Tmp.v1.y, 0.8f);
                 }
                 Draw.blend();
                 Draw.color();
             }
 
             drawGantry(plan, rot, t, frac);
-            drawArms(plan, rot, t);
-            drawTowers(t, frac);
+            drawArms(plan, t);
+            drawTowers(t);
 
             Draw.reset();
+            Draw.z(prevZ);
         }
 
         protected void drawGantry(UnitPlan plan, float rot, float t, float frac){
             if(!gantryRegion.found()) return;
-            // follow the build front while working, otherwise park at the rear of the bay
-            float target = plan != null && work > 0.01f && payload == null ? Mathf.clamp(frontY, -gantryTravel, gantryTravel) : -gantryTravel;
-            gantryPos = Mathf.approachDelta(gantryPos, target, 0.65f);
 
             Draw.z(Layer.blockOver + 0.15f);
             Tmp.v1.set(0f, gantryPos).rotate(rot).add(x, y);
@@ -245,9 +349,16 @@ public class OrbitalFoundry extends UnitFactory{
 
             if(work > 0.35f && plan != null && payload == null && frac < 0.999f){
                 float flick = 0.65f + Mathf.absin(t, 1.4f, 0.35f);
+                float scanX = Mathf.sin(t * 0.09f) * Math.max(6f, halfW * 0.7f);
                 Tmp.v3.set(slide, frontY).rotate(rot).add(x, y);
+                Tmp.v4.set(scanX, frontY).rotate(rot).add(x, y);
                 Draw.z(Layer.blockOver + 0.155f);
                 Draw.blend(Blending.additive);
+                // faint sweeping laser scanner fan
+                Draw.color(holoColor, 0.28f * work);
+                Lines.stroke(0.9f);
+                Lines.line(Tmp.v2.x, Tmp.v2.y, Tmp.v4.x, Tmp.v4.y);
+                // main plasma weld beam
                 Draw.color(weldColor, 0.55f * work * flick);
                 Lines.stroke(1.6f);
                 Lines.line(Tmp.v2.x, Tmp.v2.y, Tmp.v3.x, Tmp.v3.y);
@@ -259,53 +370,16 @@ public class OrbitalFoundry extends UnitFactory{
                 Draw.blend();
                 Draw.color();
                 Drawf.light(Tmp.v3.x, Tmp.v3.y, 22f, weldColor, 0.5f * work * flick);
-                if(Mathf.chanceDelta(0.16f * work)) weldEffect.at(Tmp.v3.x, Tmp.v3.y);
             }
         }
 
-        protected void drawArms(UnitPlan plan, float rot, float t){
-            if(!armUpperRegion.found()) return;
+        protected void drawArms(UnitPlan plan, float t){
+            if(!armUpperRegion.found() || !armsInit) return;
             float reach = armUpper + armLower;
-            float minReach = Math.abs(armUpper - armLower) + 1.5f;
-            if(!armsInit){
-                for(int i = 0; i < 4; i++){
-                    Point2 d = Geometry.d8edge(i);
-                    armTips[i].set(d.x, d.y).scl(armOffset * 0.55f);
-                }
-                armsInit = true;
-            }
-
-            float targetHalfW = halfW > 0f ? Math.max(10f, halfW * 0.68f) : armOffset * 0.7f;
 
             for(int i = 0; i < 4; i++){
                 Point2 d = Geometry.d8edge(i);
                 float bx = d.x * armOffset, by = d.y * armOffset;
-                float phase = i * 1.9f;
-
-                // where the welding head wants to be (relative to the block centre)
-                Vec2 target = Tmp.v3;
-                if(plan != null && work > 0.01f && payload == null){
-                    // in the unit's frame: stay on this arm's side, ride the build front across the hull width
-                    Tmp.v1.set(bx, by).rotate(-rot);
-                    float sideX = Tmp.v1.x >= 0f ? 1f : -1f;
-                    float lx = sideX * Mathf.lerp(4f, targetHalfW, 0.5f + 0.5f * Mathf.sin(t * 0.055f + phase));
-                    float ly = Mathf.clamp(frontY, Tmp.v1.y - reach * 0.72f, Tmp.v1.y + reach * 0.72f)
-                        + Mathf.sin(t * 0.11f + phase) * 1.4f;
-                    target.set(lx, ly).rotate(rot);
-                    // keep target comfortably inside this arm's reachable annulus
-                    float distToTarget = Mathf.dst(bx, by, target.x, target.y);
-                    if(distToTarget > reach - 1.5f){
-                        float ang = Angles.angle(bx, by, target.x, target.y);
-                        target.set(bx + Angles.trnsx(ang, reach - 1.5f), by + Angles.trnsy(ang, reach - 1.5f));
-                    }else if(distToTarget < minReach){
-                        float ang = Angles.angle(bx, by, target.x, target.y);
-                        target.set(bx + Angles.trnsx(ang, minReach), by + Angles.trnsy(ang, minReach));
-                    }
-                }else{
-                    // folded: tuck in toward the tower, slight idle sway
-                    target.set(bx, by).scl(0.55f).add(Mathf.sin(t * 0.02f + phase) * 1.2f, Mathf.cos(t * 0.017f + phase) * 1.2f);
-                }
-                armTips[i].lerpDelta(target, 0.08f);
 
                 // two-link inverse kinematics. The elbow always bends to the same side (counter-clockwise from
                 // the base->head line) for every arm: a fixed choice, so the arm never flips between the two
@@ -327,7 +401,7 @@ public class OrbitalFoundry extends UnitFactory{
                 Draw.rect(armJointRegion, x + ex, y + ey);
 
                 // welding: torch flame and plasma arc at the nozzle once the head is on target
-                if(work > 0.5f && armTips[i].dst(target) < 4.5f && plan != null && payload == null){
+                if(work > 0.5f && armTips[i].dst(armTargets[i]) < 4.5f && plan != null && payload == null){
                     float nx = x + hx + Angles.trnsx(lowerAng, 5.5f), ny = y + hy + Angles.trnsy(lowerAng, 5.5f);
                     float flick = 0.6f + Mathf.absin(t + i * 5f, 1.3f, 0.4f);
                     Draw.z(Layer.blockOver + 0.17f);
@@ -349,7 +423,7 @@ public class OrbitalFoundry extends UnitFactory{
             Draw.rect(region, x + (ax + bx) / 2f, y + (ay + by) / 2f, length + 3f, region.height * region.scl() * armThickness, angle);
         }
 
-        protected void drawTowers(float t, float frac){
+        protected void drawTowers(float t){
             Draw.z(Layer.blockOver + 0.2f);
             for(int i = 0; i < 4; i++){
                 Point2 d = Geometry.d8edge(i);
@@ -384,14 +458,14 @@ public class OrbitalFoundry extends UnitFactory{
         }
 
         /** Unit grows from its rear to its nose: built part solid, rest a faint hologram, a bright scan line at the front. */
-        protected void drawAssembly(TextureRegion full, float rot, float frac, float halfH, float t){
+        protected void drawAssembly(TextureRegion full, float rot, float frac, float t){
             float alpha = Mathf.clamp(0.35f + work);
             Draw.z(Layer.blockOver);
 
             Draw.blend(Blending.additive);
             Draw.mixcol(holoColor, 1f);
             Draw.alpha(0.18f * alpha * (0.8f + Mathf.absin(t, 4f, 0.2f)));
-            Draw.rect(full, x, y, rot);
+            Draw.rect(full, x, y, halfW * 2f, halfH * 2f, rot);
             Draw.mixcol();
             Draw.blend();
 
@@ -402,23 +476,23 @@ public class OrbitalFoundry extends UnitFactory{
                 float hBuilt = 2f * halfH * frac;
                 Tmp.v1.set(0f, -halfH + hBuilt / 2f).rotate(rot).add(x, y);
                 Draw.color(Color.white, alpha);
-                Draw.rect(built, Tmp.v1.x, Tmp.v1.y, full.width * full.scl(), hBuilt, rot);
+                Draw.rect(built, Tmp.v1.x, Tmp.v1.y, halfW * 2f, hBuilt, rot);
             }
 
             if(work > 0.01f && frac < 0.999f){
-                float hw = full.width * full.scl() / 2f;
                 float fy = -halfH + 2f * halfH * frac;
-                Tmp.v1.set(-hw, fy).rotate(rot).add(x, y);
-                Tmp.v2.set(hw, fy).rotate(rot).add(x, y);
+                Tmp.v1.set(-halfW, fy).rotate(rot).add(x, y);
+                Tmp.v2.set(halfW, fy).rotate(rot).add(x, y);
                 Draw.blend(Blending.additive);
-                // faint holo-projector beams from the 4 corner plinths onto the scan line ends
+                // holo-projector beams from each corner plinth to the scan-line end on the same side of the unit
                 for(int i = 0; i < 4; i++){
                     Point2 d = Geometry.d8edge(i);
-                    float px = x + d.x * armOffset, py = y + d.y * armOffset;
-                    Vec2 end = (i == 0 || i == 3) ? Tmp.v2 : Tmp.v1;
+                    float px = d.x * armOffset, py = d.y * armOffset;
+                    Tmp.v3.set(px, py).rotate(-rot);
+                    Vec2 end = Tmp.v3.x >= 0f ? Tmp.v2 : Tmp.v1;
                     Draw.color(holoColor, 0.14f * work);
                     Lines.stroke(0.9f);
-                    Lines.line(px, py, end.x, end.y);
+                    Lines.line(x + px, y + py, end.x, end.y);
                 }
                 Draw.color(glowColor, work * (0.7f + Mathf.absin(t, 3f, 0.3f)));
                 Lines.stroke(1.4f);

@@ -5,7 +5,6 @@ import mindustry.content.*;
 import mindustry.content.TechTree.*;
 import mindustry.type.*;
 import mindustry.world.*;
-import mindustry.world.blocks.units.*;
 import mindustry.world.blocks.units.UnitFactory.*;
 import orbitalfortress.world.*;
 
@@ -63,7 +62,7 @@ public class OFBlocks{
         }};
     }
 
-    /** Campaign research: foundry after the Tetrative Reconstructor, then Solaris, then Hyperion. */
+    /** Campaign research: Tetrative Reconstructor -> Orbital Foundry -> Solaris -> T10 trio, and Foundry -> Dreadnought Dock -> Aurelius. */
     public static void loadTechTree(){
         TechNode parent = Blocks.tetrativeReconstructor.techNode;
         if(parent == null) return;

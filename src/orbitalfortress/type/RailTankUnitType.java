@@ -1,5 +1,6 @@
 package orbitalfortress.type;
 
+import arc.*;
 import arc.graphics.*;
 import arc.graphics.g2d.*;
 import arc.math.*;
@@ -7,6 +8,9 @@ import arc.util.*;
 import mindustry.entities.units.*;
 import mindustry.gen.*;
 import mindustry.graphics.*;
+import mindustry.world.meta.*;
+
+import static mindustry.Vars.*;
 
 /**
  * Siege tank whose main weapon (index 0) is a rail cannon fixed along the hull: it anchors, the leg hydraulics turn
@@ -26,16 +30,26 @@ public class RailTankUnitType extends SiegeTankUnitType{
     }
 
     @Override
+    public void setStats(){
+        super.setStats();
+        stats.add(Stat.range, Core.bundle.format("orbital-rail-fortress.stat.radar-sight", (int)fogRadius));
+    }
+
+    @Override
     public void draw(Unit unit){
+        float prevZ = Draw.z();
         super.draw(unit);
-        if(unit.mounts.length == 0) return;
+        if(unit.mounts.length == 0 || (player != null && unit.inFogTo(player.team()))){
+            Draw.z(prevZ);
+            return;
+        }
 
         WeaponMount main = unit.mounts[0];
         float reload = main.weapon.reload;
         float charged = 1f - Mathf.clamp(main.reload / reload); // 0 right after a shot, 1 when ready
         float flash = Mathf.clamp((main.reload / reload - 0.85f) / 0.15f); // brief flash right after firing
 
-        Draw.z(Layer.effect - 1f);
+        Draw.z(unit.isAdded() ? Layer.effect - 1f : Layer.blockOver + 0.01f);
         Draw.blend(Blending.additive);
         float pulse = charged >= 0.999f ? 0.8f + Mathf.absin(Time.time, 6f, 0.2f) : 1f;
         float filled = Mathf.lerp(railStart, railEnd, charged);
@@ -48,15 +62,34 @@ public class RailTankUnitType extends SiegeTankUnitType{
         Lines.stroke(railWidth * 0.8f);
         Lines.line(Tmp.v1.x, Tmp.v1.y, Tmp.v2.x, Tmp.v2.y);
 
+        // traveling charge nodes moving forward along the energized rail
+        if(charged > 0.25f){
+            for(int i = 0; i < 3; i++){
+                float p = ((Time.time * 0.03f + i / 3f) % 1f) * charged;
+                float nodePos = Mathf.lerp(railStart, railEnd, p);
+                Tmp.v3.trns(unit.rotation, nodePos).add(unit);
+                Draw.color(Color.white, 0.65f * charged);
+                Fill.circle(Tmp.v3.x, Tmp.v3.y, railWidth * 1.15f);
+            }
+        }
+        // muzzle ready bloom
+        if(charged >= 0.99f){
+            Tmp.v3.trns(unit.rotation, railEnd).add(unit);
+            Draw.color(railColor, 0.45f * pulse);
+            Fill.circle(Tmp.v3.x, Tmp.v3.y, railWidth * 2.2f);
+        }
+
         if(flash > 0f){
             Tmp.v2.trns(unit.rotation, railEnd).add(unit);
             Draw.color(railFlashColor, flash);
-            Lines.stroke(railWidth * 3.5f * flash);
+            Lines.stroke(railWidth * 3.8f * flash);
             Lines.line(Tmp.v1.x, Tmp.v1.y, Tmp.v2.x, Tmp.v2.y);
+            Fill.circle(Tmp.v2.x, Tmp.v2.y, railWidth * 3.2f * flash);
         }
         Draw.blend();
         Draw.reset();
 
         Drawf.light(Tmp.v2.x, Tmp.v2.y, 40f, railColor, 0.6f * charged + flash);
+        Draw.z(prevZ);
     }
 }

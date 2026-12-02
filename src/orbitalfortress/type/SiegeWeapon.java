@@ -1,10 +1,16 @@
 package orbitalfortress.type;
 
+import arc.*;
 import arc.math.*;
+import arc.scene.ui.layout.*;
+import arc.util.*;
 import mindustry.entities.*;
 import mindustry.entities.units.*;
 import mindustry.gen.*;
 import mindustry.type.*;
+import orbitalfortress.entities.*;
+
+import static mindustry.Vars.*;
 
 /**
  * Main weapon of a {@link SiegeTankUnitType}.
@@ -29,6 +35,16 @@ public class SiegeWeapon extends Weapon{
     /** True if this mount is the tank's main weapon (index 0); only the main weapon anchors, locks and reports. */
     protected static boolean isMain(Unit unit, WeaponMount mount){
         return unit.mounts.length > 0 && unit.mounts[0] == mount;
+    }
+
+    @Override
+    public void addStats(UnitType u, Table t){
+        super.addStats(u, t);
+        if(bullet instanceof OrbitalStrikeBulletType strike){
+            t.row();
+            t.add("[lightgray]" + Core.bundle.format("orbital-rail-fortress.stat.orbital-strike",
+                (int)strike.strikeDamage, Strings.autoFixed(strike.strikeRadius / tilesize, 1), Strings.autoFixed(strike.strikeDelay / 60f, 1)));
+        }
     }
 
     @Override
