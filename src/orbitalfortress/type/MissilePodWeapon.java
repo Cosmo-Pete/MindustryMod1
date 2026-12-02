@@ -17,7 +17,8 @@ import mindustry.graphics.*;
  *     <li>During the reload the cells light up again one by one.</li>
  * </ul>
  * {@link #cells} are cell positions (world units) relative to the weapon mount, x right / y forward, for the
- * unflipped side; mirrored weapons flip them. One salvo fires {@code shoot.shots} missiles cycling through the cells.
+ * unflipped side; mirrored weapons flip them. Every cell holds one missile: a salvo fires one missile per cell
+ * ({@code shoot.shots} is set to the cell count), so the lit cells always show how many missiles are left.
  */
 public class MissilePodWeapon extends SiegeWeapon{
     /** Cell positions as x, y pairs. */
@@ -43,35 +44,38 @@ public class MissilePodWeapon extends SiegeWeapon{
 
     @Override
     public void init(){
-        // missiles leave from the cells, in order
-        float[] barrels = new float[cells.length / 2 * 3];
+        // missiles leave from the cells, in order: one missile per cell per salvo.
+        float[] cellBarrels = new float[cells.length / 2 * 3];
         for(int i = 0; i < cells.length / 2; i++){
-            barrels[i * 3] = cells[i * 2];
-            barrels[i * 3 + 1] = cells[i * 2 + 1];
-            barrels[i * 3 + 2] = 0f;
+            cellBarrels[i * 3] = cells[i * 2];
+            cellBarrels[i * 3 + 1] = cells[i * 2 + 1];
+            cellBarrels[i * 3 + 2] = 0f;
         }
-        int shots = shoot.shots;
-        float delay = shoot.shotDelay;
-        shoot = new ShootBarrel(){{
-            this.barrels = barrels;
-            this.shots = shots;
-            this.shotDelay = delay;
-        }};
+        int cellCount = cells.length / 2;
+        float cellDelay = shoot.shotDelay;
+        ShootBarrel pattern = new ShootBarrel();
+        pattern.barrels = cellBarrels;
+        pattern.shots = cellCount;
+        pattern.shotDelay = cellDelay;
+        shoot = pattern;
         super.init();
     }
 
-    /** Number of cells currently loaded, from the reload state. */
-    protected float loaded(WeaponMount mount){
+    /**
+     * Whether cell {@code i} holds a missile right now. Cells fire in index order (one missile per cell, a salvo
+     * empties every cell), then reload in the same order over the rest of the reload time.
+     */
+    protected float cellFill(WeaponMount mount, int i){
         int n = cells.length / 2;
-        if(mount.totalShots == 0 || reload <= 0f) return n;
+        if(mount.totalShots == 0 || reload <= 0f || mount.reload <= 0f) return 1f;
         float salvo = shoot.shots * shoot.shotDelay;
         float since = reload - mount.reload; // ticks since the salvo started
-        if(mount.reload <= 0f) return n;
         if(since < salvo){
-            int fired = Math.min(shoot.shots, (int)(since / Math.max(shoot.shotDelay, 0.001f)) + 1);
-            return Math.max(0, n - fired * n / Math.max(shoot.shots, 1));
+            int fired = Math.min(n, (int)(since / Math.max(shoot.shotDelay, 0.001f)) + 1);
+            return i < fired ? 0f : 1f;
         }
-        return n * Mathf.clamp((since - salvo) / Math.max(reload - salvo, 1f));
+        float refilled = n * Mathf.clamp((since - salvo) / Math.max(reload - salvo, 1f));
+        return Mathf.clamp(refilled - i);
     }
 
     @Override
@@ -80,14 +84,13 @@ public class MissilePodWeapon extends SiegeWeapon{
         int n = cells.length / 2;
         if(n == 0) return;
         float sign = mount.weapon.flipSprite ? -1f : 1f;
-        float load = loaded(mount);
         float wx = unit.x + Angles.trnsx(unit.rotation - 90f, x, y), wy = unit.y + Angles.trnsy(unit.rotation - 90f, x, y);
         float z = Draw.z();
         Draw.z(z + 0.01f);
         for(int i = 0; i < n; i++){
             Tmp.v1.set(cells[i * 2] * sign, cells[i * 2 + 1]).rotate(unit.rotation - 90f).add(wx, wy);
-            // cells refill in order; the partly refilled one fades in
-            float fill = Mathf.clamp(load - i);
+            // the partly refilled cell fades in
+            float fill = cellFill(mount, i);
             Draw.color(emptyColor);
             Fill.circle(Tmp.v1.x, Tmp.v1.y, cellRadius);
             if(fill > 0.01f){

@@ -464,7 +464,7 @@ public class OFUnitTypes{
                 growX = -0.7f;
             }});
 
-            // Main weapon: swarm of 48 homing micro-missiles out of the 8 missile blocks (32 cells), only anchored.
+            // Main weapon: swarm of 48 homing micro-missiles out of the 8 missile blocks (48 cells), only anchored.
             // Each missile leaves its own cell (flash + smoke); cells go dark and relight one by one while reloading.
             weapons.add(new MissilePodWeapon(){{
                 x = 0f;
@@ -480,29 +480,29 @@ public class OFUnitTypes{
                 velocityRnd = 0.25f;
                 shake = 1f;
                 shootSound = OFSounds.missile;
-                shoot.shots = 48;
-                shoot.shotDelay = 2.5f;
+                shoot.shotDelay = 2.5f; // one missile per cell
 
+                // 8 blocks x 6 cells (2 columns x 3 rows) = 48 cells, one missile each
                 float[][] pods = {{30.1f, -12.8f}, {21.1f, -15.2f}, {30.1f, -3.8f}, {20.7f, -5.8f}};
-                float[] c = new float[pods.length * 2 * 4 * 2];
+                float[] c = new float[pods.length * 2 * 6 * 2];
                 int k = 0;
-                for(int cell = 0; cell < 4; cell++){
+                for(int cell = 0; cell < 6; cell++){
                     for(float[] pod : pods){
                         for(int side : new int[]{1, -1}){
-                            c[k++] = side * (pod[0] + (cell % 2 == 0 ? -2.6f : 2.6f));
-                            c[k++] = pod[1] + (cell < 2 ? 2.6f : -2.6f);
+                            c[k++] = side * (pod[0] + (cell % 2 == 0 ? -2.4f : 2.4f));
+                            c[k++] = pod[1] + (1 - cell / 2) * 2.5f;
                         }
                     }
                 }
                 cells = c;
-                cellRadius = 1.3f;
+                cellRadius = 1.15f;
 
                 bullet = new MissileBulletType(3.6f, 55f){{
-                    lifetime = 115f;
+                    lifetime = 172f; // ~620 units (77 tiles)
                     splashDamage = 45f;
                     splashDamageRadius = 22f;
                     homingPower = 0.09f;
-                    homingRange = 220f;
+                    homingRange = 300f;
                     weaveMag = 3f;
                     weaveScale = 6f;
                     width = 7f;
@@ -719,8 +719,7 @@ public class OFUnitTypes{
                     inaccuracy = 25f;
                     velocityRnd = 0.2f;
                     shootSound = OFSounds.missile;
-                    shoot.shots = 16;
-                    shoot.shotDelay = 3f;
+                    shoot.shotDelay = 3f; // one missile per cell: 16 per block
 
                     // 4x4 grid; the rear blocks are turned 45 degrees (diamond pods in the art)
                     float[] c = new float[32];
@@ -733,11 +732,11 @@ public class OFUnitTypes{
                     cells = c;
 
                     bullet = new MissileBulletType(3.4f, 40f){{
-                        lifetime = 100f;
+                        lifetime = 153f; // ~520 units (65 tiles)
                         splashDamage = 35f;
                         splashDamageRadius = 20f;
                         homingPower = 0.08f;
-                        homingRange = 180f;
+                        homingRange = 260f;
                         weaveMag = 2f;
                         weaveScale = 5f;
                         width = 6f;
