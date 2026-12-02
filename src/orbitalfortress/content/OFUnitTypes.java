@@ -13,6 +13,7 @@ import mindustry.type.unit.*;
 import mindustry.world.blocks.units.*;
 import mindustry.world.blocks.units.UnitAssembler.*;
 import orbitalfortress.type.*;
+import orbitalfortress.type.OFTankUnitType.*;
 
 public class OFUnitTypes{
     public static UnitType solaris;
@@ -21,8 +22,16 @@ public class OFUnitTypes{
     public static void load(){
         // T9 siege tank. Sprite: assets/sprites/units/solaris.png (300x159 px, front facing up).
         // For comparison, the vanilla T5 tank "conquer" has 22000 health and 26 armor.
-        solaris = new TankUnitType("solaris"){{
+        solaris = new RailTankUnitType("solaris"){{
             constructor = TankUnit::create;
+
+            // animated treads (frames in assets/sprites/units/treads) and rail slot glow
+            treadAnims = new TreadAnim[]{
+                new TreadAnim(-16.5f, 11.625f, 8),
+                new TreadAnim(16.5f, 11.625f, 8)
+            };
+            railStart = -16.4f;
+            railEnd = 18.6f;
 
             hitSize = 60f;
             health = 60000f;
@@ -119,6 +128,13 @@ public class OFUnitTypes{
             treadRects = new Rect[0];
 
             reactorY = 15f;
+
+            treadAnims = new TreadAnim[]{
+                new TreadAnim(-24.375f, 25.5f, 9),
+                new TreadAnim(24.625f, 25.5f, 9),
+                new TreadAnim(-23.25f, -25.5f, 5),
+                new TreadAnim(23.5f, -25.5f, 5)
+            };
 
             // 8 anchors (4 per side, mirrored). Leg sprite points 33.8 degrees from +x when unrotated,
             // its center is the hip joint. Stowed: folded back under the hull. Deployed: splayed out.

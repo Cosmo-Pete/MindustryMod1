@@ -11,5 +11,7 @@ public class OrbitalFortressMod extends Mod{
         Log.info("[Orbital Rail-Fortress] Loading content.");
         OFStatusEffects.load();
         OFUnitTypes.load();
+        OFBlocks.load();
+        OFBlocks.loadTechTree();
     }
 }

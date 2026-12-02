@@ -9,7 +9,7 @@ import mindustry.entities.*;
 import mindustry.entities.units.*;
 import mindustry.gen.*;
 import mindustry.graphics.*;
-import mindustry.type.unit.*;
+import mindustry.content.*;
 import orbitalfortress.content.*;
 
 import java.util.*;
@@ -23,9 +23,10 @@ import static mindustry.Vars.*;
  *     <li>While the main weapon's continuous bullet is active, lightning arcs out of the anchors
  *     and fires are left along the beam.</li>
  *     <li>When the beam ends, the anchors vent a shockwave that knocks back, damages and slows nearby enemies.</li>
+ *     <li>When the anchors bite into the ground, dust bursts out at every foot; the reactor glows softly while idle.</li>
  * </ul>
  */
-public class SiegeTankUnitType extends TankUnitType{
+public class SiegeTankUnitType extends OFTankUnitType{
     /** Anchor foot positions (world units, x right / y forward) of the right side; mirrored for the left side. */
     public Vec2[] anchorFeet = {};
     /** Point the main weapon fires from, used for the charge glow. */
@@ -56,7 +57,7 @@ public class SiegeTankUnitType extends TankUnitType{
     protected final Map<Unit, AnchorState> states = new WeakHashMap<>();
 
     protected static class AnchorState{
-        boolean beamActive;
+        boolean beamActive, planted;
     }
 
     public SiegeTankUnitType(String name){
@@ -89,6 +90,20 @@ public class SiegeTankUnitType extends TankUnitType{
                 unit.rotation = Angles.moveToward(unit.rotation, targetAngle, anchoredTurnSpeed * Time.delta);
             }
         }
+
+        // anchors bite into the ground: dust at every foot
+        boolean planted = main.warmup > 0.9f;
+        if(planted && !state.planted && !headless){
+            for(Vec2 foot : anchorFeet){
+                for(int side : Mathf.signs){
+                    Tmp.v1.set(foot.x * side, foot.y).rotate(unit.rotation - 90f).add(unit);
+                    Fx.landShock.at(Tmp.v1.x, Tmp.v1.y);
+                    Fx.unitLandSmall.at(Tmp.v1.x, Tmp.v1.y, 0f, floorColor(Tmp.v1.x, Tmp.v1.y));
+                }
+            }
+            Effect.shake(3f, 20f, unit);
+        }
+        state.planted = planted;
 
         boolean beamActive = main.bullet != null;
         if(beamActive){
@@ -143,7 +158,9 @@ public class SiegeTankUnitType extends TankUnitType{
         if(unit.mounts.length == 0) return;
 
         WeaponMount main = unit.mounts[0];
-        float glow = main.bullet != null ? 1f : main.charge;
+        // idle: soft breathing glow; charging: grows; firing: full
+        float idle = 0.12f + Mathf.absin(Time.time, 25f, 0.08f);
+        float glow = main.bullet != null ? 1f : Math.max(idle, main.charge);
         if(glow > 0.001f){
             Tmp.v1.trns(unit.rotation, reactorY).add(unit);
             float pulse = 1f + Mathf.absin(Time.time, 3f, 0.15f);
@@ -157,5 +174,10 @@ public class SiegeTankUnitType extends TankUnitType{
             Draw.reset();
             Drawf.light(Tmp.v1.x, Tmp.v1.y, 60f + 80f * glow, energyColor, 0.8f * glow);
         }
+    }
+
+    private static Color floorColor(float x, float y){
+        var tile = world.tileWorld(x, y);
+        return tile == null ? Color.gray : tile.floor().mapColor;
     }
 }
