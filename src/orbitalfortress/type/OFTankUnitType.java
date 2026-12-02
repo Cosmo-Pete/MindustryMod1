@@ -201,7 +201,7 @@ public class OFTankUnitType extends TankUnitType{
     public void draw(Unit unit){
         float z = Draw.z();
         super.draw(unit);
-        if(spinners.length == 0 || (player != null && unit.inFogTo(player.team()))){
+        if(player != null && unit.inFogTo(player.team())){
             Draw.z(z);
             return;
         }
@@ -220,7 +220,28 @@ public class OFTankUnitType extends TankUnitType{
             Draw.blend();
             applyColor(unit);
         }
+        drawExhaustGlow(unit);
         Draw.reset();
         Draw.z(z);
+    }
+
+    /** Engine glow in the exhaust outlets: dim while idling, bright and flickering while the tank drives. */
+    protected void drawExhaustGlow(Unit unit){
+        if(exhausts.length == 0 || !unit.isAdded()) return;
+        float power = Mathf.clamp(unit.vel.len() / Math.max(speed, 0.01f));
+        Draw.blend(Blending.additive);
+        for(int i = 0; i < exhausts.length; i++){
+            Vec2 ex = exhausts[i];
+            Tmp.v1.set(ex).rotate(unit.rotation - 90f).add(unit);
+            float flicker = Mathf.absin(Time.time + i * 13f + unit.id, 2.5f, 0.25f);
+            float a = 0.28f + 0.5f * power + flicker * (0.3f + power);
+            Draw.color(exhaustHot, Mathf.clamp(a * 0.55f));
+            Fill.circle(Tmp.v1.x, Tmp.v1.y, 2.2f + 1.6f * power);
+            Draw.color(Color.white, Mathf.clamp(a * 0.45f));
+            Fill.circle(Tmp.v1.x, Tmp.v1.y, 0.9f + 0.6f * power);
+            Drawf.light(Tmp.v1.x, Tmp.v1.y, 14f + 14f * power, exhaustHot, 0.35f + 0.4f * power);
+        }
+        Draw.blend();
+        Draw.color();
     }
 }

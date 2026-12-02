@@ -358,6 +358,17 @@ public class OFUnitTypes{
             // steam from the gold vents beside the turret well after every barrel fires
             shotVents = new Vec2[]{new Vec2(14.6f, -9.5f)};
             exhausts = new Vec2[]{new Vec2(-10f, -25f), new Vec2(10f, -25f)};
+            // animated treads (frames in assets/sprites/units/treads, generated from the hull sprite)
+            treadAnims = new TreadAnim[]{
+                new TreadAnim(-27.75f, 23.25f, 10),
+                new TreadAnim(27.75f, 23.25f, 10),
+                new TreadAnim(-18.75f, 23.25f, 10),
+                new TreadAnim(18.75f, 23.25f, 10),
+                new TreadAnim(-25.25f, -20.125f, 7),
+                new TreadAnim(25.25f, -20.125f, 7),
+                new TreadAnim(-15.875f, -20.125f, 7),
+                new TreadAnim(15.875f, -20.125f, 7)
+            };
 
             // 6 massive struts: 4 corners + 2 mid-side
             addAnchorLegs(this, "-leg", 31.7f, 16.75f, 14f,
@@ -451,6 +462,13 @@ public class OFUnitTypes{
             anchoredTurnSpeed = 0f;
             deploySpeed = 1f / 100f;
             exhausts = new Vec2[]{new Vec2(-8f, -27f), new Vec2(8f, -27f)};
+            // animated treads (frames in assets/sprites/units/treads, generated from the hull sprite)
+            treadAnims = new TreadAnim[]{
+                new TreadAnim(-23.25f, 24.5f, 10),
+                new TreadAnim(23.25f, 24.5f, 10),
+                new TreadAnim(-23.25f, -23.25f, 7),
+                new TreadAnim(23.25f, -23.25f, 7)
+            };
 
             // 8 legs around the hull damp the vibration of mass launches
             addAnchorLegs(this, "-leg", 36.3f, 17.7f, 14f,
@@ -600,6 +618,13 @@ public class OFUnitTypes{
             deploySpeed = 1f / 215f;
             shotVents = new Vec2[]{new Vec2(17.5f, -35f)};
             exhausts = new Vec2[]{new Vec2(-14f, -44f), new Vec2(14f, -44f)};
+            // animated treads (frames in assets/sprites/units/treads, generated from the hull sprite)
+            treadAnims = new TreadAnim[]{
+                new TreadAnim(-32.875f, 51.625f, 11),
+                new TreadAnim(32.875f, 51.625f, 11),
+                new TreadAnim(-33.125f, -53f, 11),
+                new TreadAnim(33.125f, -53f, 11)
+            };
 
             // 10 hydraulic outriggers: 4 corner struts + 6 side stabilisers
             addAnchorLegs(this, "-leg-diag", 53.8f, 21.8f, 18f,
