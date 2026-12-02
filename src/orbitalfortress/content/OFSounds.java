@@ -14,11 +14,17 @@ public class OFSounds{
     public static Sound anchor;
     /** Micro-missile launch hiss. */
     public static Sound missile;
+    /** Hyperion plasma beam: deep hum with crackle, played for as long as the beam fires (6 s, longer than the beam). */
+    public static Sound beam;
+    /** Hyperion beam ignition: a downward zap with a thump. */
+    public static Sound beamStart;
 
     public static void load(){
         charge = tree.loadSound("orbital-charge");
         strike = tree.loadSound("orbital-strike");
         anchor = tree.loadSound("orbital-anchor");
         missile = tree.loadSound("orbital-missile");
+        beam = tree.loadSound("orbital-beam");
+        beamStart = tree.loadSound("orbital-beam-start");
     }
 }

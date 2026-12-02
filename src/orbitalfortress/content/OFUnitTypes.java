@@ -244,7 +244,8 @@ public class OFUnitTypes{
                 heatColor = Color.valueOf("ff4a1f");
                 cooldownTime = 60f * 8f;
                 chargeSound = OFSounds.charge;
-                shootSound = Sounds.beamMeltdown;
+                shootSound = OFSounds.beam;
+                initialShootSound = OFSounds.beamStart;
 
                 bullet = new ContinuousLaserBulletType(125f){{
                     length = 320f;
