@@ -246,15 +246,14 @@ public class OrbitalFoundry extends UnitFactory{
                 }
                 armTips[i].lerpDelta(target, 0.07f);
 
-                // two-link inverse kinematics, elbow bent away from the block centre
+                // two-link inverse kinematics. The elbow always bends to the same side (counter-clockwise from
+                // the base->head line) for every arm: a fixed choice, so the arm never flips between the two
+                // solutions (they are equally valid when the head points straight at the centre).
                 float tx = armTips[i].x, ty = armTips[i].y;
                 float dist = Mathf.clamp(Mathf.dst(bx, by, tx, ty), Math.abs(armUpper - armLower) + 0.5f, reach - 0.05f);
                 float toTip = Angles.angle(bx, by, tx, ty);
                 float bend = Mathf.radDeg * (float)Math.acos(Mathf.clamp((armUpper * armUpper + dist * dist - armLower * armLower) / (2f * armUpper * dist), -1f, 1f));
-                float e1x = bx + Angles.trnsx(toTip + bend, armUpper), e1y = by + Angles.trnsy(toTip + bend, armUpper);
-                float e2x = bx + Angles.trnsx(toTip - bend, armUpper), e2y = by + Angles.trnsy(toTip - bend, armUpper);
-                boolean first = Mathf.len(e1x, e1y) >= Mathf.len(e2x, e2y);
-                float ex = first ? e1x : e2x, ey = first ? e1y : e2y;
+                float ex = bx + Angles.trnsx(toTip + bend, armUpper), ey = by + Angles.trnsy(toTip + bend, armUpper);
                 float hx = bx + Angles.trnsx(toTip, dist), hy = by + Angles.trnsy(toTip, dist);
                 float upperAng = Angles.angle(bx, by, ex, ey), lowerAng = Angles.angle(ex, ey, hx, hy);
 
