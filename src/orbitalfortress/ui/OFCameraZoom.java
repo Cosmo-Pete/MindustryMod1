@@ -32,17 +32,17 @@ public class OFCameraZoom{
 
     /** Returns the allowed minimum zoom (smaller = farther out) for a given unit hitSize. */
     public static float minZoomFor(float hitSize, float baseMinZoom){
-        if(hitSize >= 130f) return Math.min(baseMinZoom, 0.40f);
-        if(hitSize >= 85f) return Math.min(baseMinZoom, 0.62f);
-        if(hitSize >= 44f) return Math.min(baseMinZoom, 0.85f);
+        if(hitSize >= 130f) return Math.min(baseMinZoom, 0.75f);
+        if(hitSize >= 85f) return Math.min(baseMinZoom, 0.95f);
+        if(hitSize >= 44f) return Math.min(baseMinZoom, 1.10f);
         return baseMinZoom;
     }
 
     /** Returns a comfortable initial zoom level when boarding a large vehicle. */
     public static float preferredZoomFor(float hitSize, float baseMinZoom){
-        if(hitSize >= 130f) return Math.min(baseMinZoom, 0.62f);
-        if(hitSize >= 85f) return Math.min(baseMinZoom, 0.90f);
-        if(hitSize >= 44f) return Math.min(baseMinZoom, 1.15f);
+        if(hitSize >= 130f) return Math.min(baseMinZoom, 0.95f);
+        if(hitSize >= 85f) return Math.min(baseMinZoom, 1.12f);
+        if(hitSize >= 44f) return Math.min(baseMinZoom, 1.25f);
         return baseMinZoom;
     }
 
