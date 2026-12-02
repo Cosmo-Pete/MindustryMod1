@@ -15,6 +15,8 @@ public class OFBlocks{
     public static Block orbitalFoundry;
     /** 13x13 dock for the T11 Aurelius. Sprites: assets/sprites/blocks/dreadnought-dock*.png */
     public static Block dreadnoughtDock;
+    /** 13x13 aerospace dock that builds the orbital warships. Sprites: assets/sprites/blocks/orbital-shipyard*.png */
+    public static Block orbitalShipyard;
 
     public static void load(){
         orbitalFoundry = new OrbitalFoundry("orbital-foundry"){{
@@ -60,9 +62,40 @@ public class OFBlocks{
                 ))
             );
         }};
+        loadShipyard();
     }
 
-    /** Campaign research: Tetrative Reconstructor -> Orbital Foundry -> Solaris -> T10 trio, and Foundry -> Dreadnought Dock -> Aurelius. */
+    static void loadShipyard(){
+        orbitalShipyard = new OrbitalShipyard("orbital-shipyard"){{
+            requirements(Category.units, with(
+                Items.silicon, 5500, Items.thorium, 3500, Items.plastanium, 2200,
+                Items.surgeAlloy, 2800, Items.phaseFabric, 1800
+            ));
+            size = 13;
+            health = 15000;
+            armor = 15f;
+            consumePower(65f);
+            plans = Seq.with(
+                new UnitPlan(OFUnitTypes.aether, 60f * 60f * 4.5f, with(
+                    Items.silicon, 2800, Items.thorium, 1800, Items.plastanium, 1400, Items.surgeAlloy, 1300, Items.phaseFabric, 800
+                )),
+                new UnitPlan(OFUnitTypes.nemesis, 60f * 60f * 4.5f, with(
+                    Items.silicon, 2600, Items.thorium, 2000, Items.plastanium, 1100, Items.surgeAlloy, 1500, Items.phaseFabric, 700
+                )),
+                new UnitPlan(OFUnitTypes.tartarus, 60f * 60f * 6f, with(
+                    Items.silicon, 3800, Items.thorium, 2600, Items.plastanium, 1800, Items.surgeAlloy, 2100, Items.phaseFabric, 1100
+                )),
+                new UnitPlan(OFUnitTypes.chronos, 60f * 60f * 9f, with(
+                    Items.silicon, 5600, Items.thorium, 4000, Items.plastanium, 2800, Items.surgeAlloy, 3400, Items.phaseFabric, 1800
+                )),
+                new UnitPlan(OFUnitTypes.tartarusDrone, 60f * 20f, with(
+                    Items.silicon, 120, Items.lead, 80, Items.graphite, 70
+                ))
+            );
+        }};
+    }
+
+    /** Campaign research: Tetrative Reconstructor -> Orbital Foundry -> Solaris -> T10 trio, Foundry -> Dreadnought Dock -> Aurelius, and Orbital Shipyard -> Warships. */
     public static void loadTechTree(){
         TechNode parent = Blocks.tetrativeReconstructor.techNode;
         if(parent == null) return;
@@ -80,6 +113,23 @@ public class OFBlocks{
         TechNode dock = new TechNode(foundry, dreadnoughtDock, dreadnoughtDock.researchRequirements());
         new TechNode(dock, OFUnitTypes.aurelius, with(
             Items.silicon, 50000, Items.thorium, 30000, Items.plastanium, 20000, Items.surgeAlloy, 25000, Items.phaseFabric, 15000
+        ));
+
+        TechNode shipyard = new TechNode(foundry, orbitalShipyard, orbitalShipyard.researchRequirements());
+        new TechNode(shipyard, OFUnitTypes.aether, with(
+            Items.silicon, 28000, Items.thorium, 18000, Items.plastanium, 14000, Items.surgeAlloy, 13000, Items.phaseFabric, 8000
+        ));
+        new TechNode(shipyard, OFUnitTypes.nemesis, with(
+            Items.silicon, 26000, Items.thorium, 20000, Items.plastanium, 11000, Items.surgeAlloy, 15000, Items.phaseFabric, 7000
+        ));
+        TechNode tartarusNode = new TechNode(shipyard, OFUnitTypes.tartarus, with(
+            Items.silicon, 38000, Items.thorium, 26000, Items.plastanium, 18000, Items.surgeAlloy, 21000, Items.phaseFabric, 11000
+        ));
+        new TechNode(tartarusNode, OFUnitTypes.tartarusDrone, with(
+            Items.silicon, 3000, Items.lead, 2000, Items.graphite, 1800
+        ));
+        new TechNode(shipyard, OFUnitTypes.chronos, with(
+            Items.silicon, 56000, Items.thorium, 40000, Items.plastanium, 28000, Items.surgeAlloy, 34000, Items.phaseFabric, 18000
         ));
     }
 }

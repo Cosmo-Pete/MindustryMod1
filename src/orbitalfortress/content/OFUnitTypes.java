@@ -17,8 +17,9 @@ import orbitalfortress.type.*;
 import orbitalfortress.type.OFTankUnitType.*;
 
 public class OFUnitTypes{
-    public static UnitType solaris;
+    public static UnitType solaris, tartarusDrone;
     public static SiegeTankUnitType hyperion, seraphim, valkyrie, aurelius;
+    public static OFShipUnitType aether, nemesis, tartarus, chronos;
 
     /** Shared front twin-gun turret factory for Seraphim and Valkyrie. */
     static Weapon createFrontGun(String spriteName, float wx, float wy, float wShootY, float wReload,
@@ -815,5 +816,7 @@ public class OFUnitTypes{
                 }});
             }
         }};
+
+        OFShipTypes.load();
     }
 }

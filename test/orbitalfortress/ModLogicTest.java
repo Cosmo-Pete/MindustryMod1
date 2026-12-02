@@ -98,12 +98,27 @@ public class ModLogicTest{
             "unit.orbital-rail-fortress-valkyrie.name",
             "unit.orbital-rail-fortress-aurelius.name",
             "block.orbital-rail-fortress-orbital-foundry.name",
-            "block.orbital-rail-fortress-dreadnought-dock.name"
+            "block.orbital-rail-fortress-dreadnought-dock.name",
+            "block.orbital-rail-fortress-orbital-shipyard.name",
+            "unit.orbital-rail-fortress-aether.name",
+            "unit.orbital-rail-fortress-nemesis.name",
+            "unit.orbital-rail-fortress-tartarus.name",
+            "unit.orbital-rail-fortress-chronos.name",
+            "unit.orbital-rail-fortress-tartarus-drone.name"
         };
         for(String key : requiredKeys){
             assertTrue(props.containsKey(key) && !props.getProperty(key).isBlank(), "Missing bundle key: " + key);
         }
+        assertNotNull(OFShipUnitType.class);
+        assertNotNull(OrbitalShipyard.class);
         assertTrue(Files.isRegularFile(Path.of("icon.png")));
         assertTrue(Files.isRegularFile(Path.of("assets/maps/orbital-proving-grounds.msav")));
+        for(String ship : new String[]{"aether", "nemesis", "tartarus", "chronos"}){
+            assertTrue(Files.isRegularFile(Path.of("assets/sprites/units/" + ship + ".png")), "Missing sprite: " + ship);
+            assertTrue(Files.isRegularFile(Path.of("assets/sprites/units/" + ship + "-heat.png")), "Missing heat sprite: " + ship);
+            assertTrue(Files.isRegularFile(Path.of("assets/sprites/units/" + ship + "-cell.png")), "Missing cell sprite: " + ship);
+        }
+        assertTrue(Files.isRegularFile(Path.of("assets/sprites/units/tartarus-drone.png")));
+        assertTrue(Files.isRegularFile(Path.of("assets/sprites/blocks/orbital-shipyard.png")));
     }
 }

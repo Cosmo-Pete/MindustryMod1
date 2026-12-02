@@ -82,15 +82,20 @@ public class OFSandboxMenu{
             b.setChecked(spawnEnemy);
         }).row();
 
-        // Spawn button for each of the 5 siege tanks
-        UnitType[] tanks = {
+        // Spawn button for each of the 5 siege tanks and 4 orbital warships (+ strike drone)
+        UnitType[] units = {
             OFUnitTypes.solaris,
             OFUnitTypes.hyperion,
             OFUnitTypes.seraphim,
             OFUnitTypes.valkyrie,
-            OFUnitTypes.aurelius
+            OFUnitTypes.aurelius,
+            OFUnitTypes.aether,
+            OFUnitTypes.nemesis,
+            OFUnitTypes.tartarus,
+            OFUnitTypes.chronos,
+            OFUnitTypes.tartarusDrone
         };
-        for(UnitType type : tanks){
+        for(UnitType type : units){
             body.button(b -> {
                 b.left();
                 b.image(type.uiIcon).scaling(Scaling.fit).size(28f).padRight(6f);
