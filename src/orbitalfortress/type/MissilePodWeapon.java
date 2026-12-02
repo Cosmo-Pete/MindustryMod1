@@ -30,6 +30,11 @@ public class MissilePodWeapon extends SiegeWeapon{
     /** Cell positions as x, y pairs. */
     public float[] cells = {};
     public float cellRadius = 1.1f;
+    /**
+     * Launch every missile from its cell straight toward the aim point (the spread comes from {@code inaccuracy}),
+     * instead of along the hull; the guided missiles then follow the aim point in flight.
+     */
+    public boolean launchTowardAim = true;
     /** Play launch sound every Nth missile so large swarms do not saturate audio channels. */
     public int soundStep = 3;
     private Sound podSound = Sounds.none;
@@ -141,6 +146,12 @@ public class MissilePodWeapon extends SiegeWeapon{
         }
         Draw.color();
         Draw.z(z);
+    }
+
+    @Override
+    protected float bulletRotation(Unit unit, WeaponMount mount, float bulletX, float bulletY){
+        if(!launchTowardAim || rotate) return super.bulletRotation(unit, mount, bulletX, bulletY);
+        return Angles.angle(bulletX, bulletY, mount.aimX, mount.aimY);
     }
 
     @Override

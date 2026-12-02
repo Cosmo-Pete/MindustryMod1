@@ -4,6 +4,7 @@ import arc.util.*;
 import mindustry.mod.*;
 import orbitalfortress.content.*;
 import orbitalfortress.ui.*;
+import orbitalfortress.world.*;
 
 public class OrbitalFortressMod extends Mod{
 
@@ -19,6 +20,7 @@ public class OrbitalFortressMod extends Mod{
 
     @Override
     public void init(){
+        OFPersistence.init();
         OFControls.init();
         OFSandboxMenu.init();
     }

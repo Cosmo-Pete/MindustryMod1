@@ -50,6 +50,14 @@ public class ModLogicTest{
     }
 
     @Test
+    void sandboxSpawnClearsPlayerUnitAndKeepsEnemiesAtDistance(){
+        float ally = OFSandboxMenu.spawnOffset(60f, 70f, false);
+        assertTrue(ally > 60f / 2f + 70f / 2f, "Ally must spawn clear of the player's unit");
+        assertTrue(OFSandboxMenu.spawnOffset(60f, 70f, true) >= 40f * 8f, "Enemy must spawn at least 40 tiles away");
+        assertTrue(OFSandboxMenu.spawnOffset(600f, 700f, true) > 650f, "Huge units still spawn clear");
+    }
+
+    @Test
     void controlsParseRejectsNullAndMalformedPackets(){
         assertNull(OFControls.parse(null));
         assertNull(OFControls.parse(""));
@@ -74,6 +82,7 @@ public class ModLogicTest{
             "orbital-rail-fortress.sandbox.team",
             "orbital-rail-fortress.sandbox.heal",
             "orbital-rail-fortress.sandbox.clear",
+            "orbital-rail-fortress.sandbox.fill",
             "orbital-rail-fortress.stat.anchor-time",
             "orbital-rail-fortress.stat.shockwave",
             "orbital-rail-fortress.stat.radar-sight",

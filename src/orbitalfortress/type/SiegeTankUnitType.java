@@ -259,6 +259,8 @@ public class SiegeTankUnitType extends OFTankUnitType{
         boolean beamActive = beamActive(main);
         if(beamActive){
             updateBeamEffects(unit, main);
+        }else if(main.charging){
+            anchorArcs(unit);
         }
 
         // Firing ends -> the anchors vent the excess energy as a shockwave.
@@ -273,7 +275,8 @@ public class SiegeTankUnitType extends OFTankUnitType{
         AnchorState state = states.computeIfAbsent(unit, u -> new AnchorState());
         state.salvoTimer = Math.max(state.salvoTimer, mount.weapon.shoot.shots * mount.weapon.shoot.shotDelay + 4f);
         if(shockwaveOnSalvo){
-            Time.run(salvoShockwaveDelay, () -> {
+            // counted from the first projectile (after any charge-up)
+            Time.run(mount.weapon.shoot.firstShotDelay + salvoShockwaveDelay, () -> {
                 if(mindustry.Vars.state.isGame() && unit.isValid()) shockwave(unit);
             });
         }
@@ -291,17 +294,9 @@ public class SiegeTankUnitType extends OFTankUnitType{
     }
 
     protected void updateBeamEffects(Unit unit, WeaponMount main){
-        // electric discharges out of the anchors (server-authoritative)
-        if(!net.client() && anchorFeet.length > 0 && Mathf.chanceDelta(lightningChance)){
-            Vec2 foot = anchorFeet[Mathf.random(anchorFeet.length - 1)];
-            float side = Mathf.randomSign();
-            Tmp.v1.set(foot.x * side, foot.y).rotate(unit.rotation - 90f).add(unit);
-            float angle = unit.rotation - 90f + (side > 0 ? 0f : 180f) + Mathf.range(70f);
-            Lightning.create(unit.team, lightningColor, lightningDamage, Tmp.v1.x, Tmp.v1.y, angle, lightningLength + Mathf.random(5));
-        }
-
-        // molten trail and impact sparks along the beam
+        anchorArcs(unit);
         Bullet beam = main.bullet;
+        // molten trail and impact sparks along the beam
         if(!net.client() && Mathf.chanceDelta(fireChance)){
             float len = Mathf.random(Mathf.dst(beam.x, beam.y, beam.aimX, beam.aimY));
             Tmp.v2.trns(beam.rotation(), len).add(beam.x, beam.y);
@@ -310,6 +305,17 @@ public class SiegeTankUnitType extends OFTankUnitType{
         }
         if(!headless && Mathf.chanceDelta(0.45f)){
             Fx.hitMeltdown.at(beam.aimX, beam.aimY, beam.rotation());
+        }
+    }
+
+    /** Electric discharges out of the anchors while the main weapon charges or fires a beam (server-authoritative). */
+    protected void anchorArcs(Unit unit){
+        if(!net.client() && anchorFeet.length > 0 && Mathf.chanceDelta(lightningChance)){
+            Vec2 foot = anchorFeet[Mathf.random(anchorFeet.length - 1)];
+            float side = Mathf.randomSign();
+            Tmp.v1.set(foot.x * side, foot.y).rotate(unit.rotation - 90f).add(unit);
+            float angle = unit.rotation - 90f + (side > 0 ? 0f : 180f) + Mathf.range(70f);
+            Lightning.create(unit.team, lightningColor, lightningDamage, Tmp.v1.x, Tmp.v1.y, angle, lightningLength + Mathf.random(5));
         }
     }
 

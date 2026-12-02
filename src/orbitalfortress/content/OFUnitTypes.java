@@ -212,6 +212,10 @@ public class OFUnitTypes{
 
             // charge glow sits on the reactor dome: 17.5 units along the barrel from the turret pivot
             reactorY = 17.5f;
+            // the rail slug leaves a shockwave around the anchors (no beam any more)
+            shockwaveOnBeamEnd = false;
+            shockwaveOnSalvo = true;
+            salvoShockwaveDelay = 4f;
 
             // smoke from the rear exhaust stacks while driving
             exhausts = new Vec2[]{new Vec2(-12f, -27.5f), new Vec2(12f, -27.5f), new Vec2(0f, -28.5f)};
@@ -229,52 +233,61 @@ public class OFUnitTypes{
                 new float[][]{{37.4f, -18f}, {42f, -7.8f}, {42.5f, 2.4f}, {39.9f, 12.6f}},
                 new float[]{8f, 24f, 38f, 52f});
 
-            // Main weapon: the Hyperion plasma projector, the golden reactor turret in the middle of the hull
+            // Main weapon: the Hyperion rail driver, the golden reactor turret with twin rails in the middle of the hull
             // (sprite hyperion-reactor.png, pivot at its centre). Only the turret traverses; the anchored hull stays put.
-            // Anchor (warmup) -> 4 s charge -> 5 s continuous beam -> 8 s cooldown.
+            // Anchor (warmup) -> 2.5 s charge (anchors arc lightning) -> one giant piercing slug -> shockwave -> 6 s reload.
             weapons.add(new SiegeWeapon("orbital-rail-fortress-hyperion-reactor"){{
                 x = 0f;
                 y = -7.5f;
-                shootY = 23.5f;
+                // the slug leaves between the two rails at their muzzle (hyperion-reactor.png: rails on the reactor)
+                shootY = 45f;
                 mirror = false;
                 rotate = true;
                 rotateSpeed = 0.5f;
-                shootCone = 6f;
+                shootCone = 3f;
                 layerOffset = 0.01f;
 
-                continuous = true;
-                reload = 60f * 8f;
-                shoot.firstShotDelay = 60f * 4f;
+                reload = 60f * 6f;
+                shoot.firstShotDelay = 60f * 2.5f;
                 minWarmup = 0.94f;
                 linearWarmup = true;
                 shootWarmupSpeed = 0.025f;
-                recoil = 0f;
-                shake = 2f;
-                // the gold ribs glow red hot while firing and cool down over the 8 s reload (hyperion-reactor-heat.png)
+                recoil = 4f;
+                recoilTime = 60f;
+                shake = 8f;
+                // the gold ribs glow red hot after the shot and cool down over the reload (hyperion-reactor-heat.png)
                 heatColor = Color.valueOf("ff4a1f");
-                cooldownTime = 60f * 8f;
+                cooldownTime = 60f * 6f;
                 chargeSound = OFSounds.charge;
-                shootSound = OFSounds.beam;
-                initialShootSound = OFSounds.beamStart;
+                shootSound = Sounds.shootForeshadow;
 
-                bullet = new ContinuousLaserBulletType(125f){{
-                    length = 320f;
-                    width = 16f;
-                    lifetime = 60f * 5f;
-                    shake = 2f;
-                    largeHit = true;
-                    colors = new Color[]{
-                        Color.valueOf("ffa82e").a(0.45f), Color.valueOf("ffc94d").a(0.7f),
-                        Color.valueOf("ffe18f"), Color.white
-                    };
-                    lightColor = hitColor = Color.valueOf("ffd37f");
-                    hitEffect = Fx.hitMeltdown;
-                    chargeEffect = Fx.lancerLaserCharge;
+                bullet = new BasicBulletType(11f, 3800f){{
+                    lifetime = 32f; // ~350 units (44 tiles)
+                    width = 22f;
+                    height = 46f;
+                    pierce = true;
+                    pierceBuilding = true;
+                    pierceCap = 6;
+                    pierceDamageFactor = 0.2f;
+                    buildingDamageMultiplier = 0.5f;
+                    splashDamage = 900f;
+                    splashDamageRadius = 44f;
+                    knockback = 6f;
                     status = StatusEffects.melting;
-                    statusDuration = 60f * 2f;
-                    incendChance = 0.4f;
-                    incendAmount = 1;
-                    incendSpread = 8f;
+                    statusDuration = 60f * 3f;
+                    backColor = trailColor = hitColor = lightColor = Color.valueOf("ffb33f");
+                    frontColor = Color.white;
+                    trailLength = 18;
+                    trailWidth = 5f;
+                    trailEffect = Fx.railTrail;
+                    trailInterval = 2f;
+                    chargeEffect = Fx.lancerLaserCharge;
+                    shootEffect = Fx.instShoot;
+                    smokeEffect = Fx.shootSmokeTitan;
+                    hitEffect = Fx.hitBulletBig;
+                    despawnEffect = Fx.massiveExplosion;
+                    hitShake = despawnShake = 8f;
+                    hitSound = Sounds.explosionArtilleryShockBig;
                 }};
             }});
 
@@ -492,7 +505,7 @@ public class OFUnitTypes{
                 cells = c;
                 cellRadius = 0.85f;
 
-                bullet = new MissileBulletType(3.7f, 38f){{
+                bullet = new GuidedMissileBulletType(3.7f, 38f){{
                     lifetime = 172f; // ~635 units (79 tiles)
                     splashDamage = 32f;
                     splashDamageRadius = 22f;
@@ -513,11 +526,13 @@ public class OFUnitTypes{
                 }};
             }});
 
-            // Long centre cannon (part of the hull): piercing shells against heavy targets, fires while driving too.
-            weapons.add(new Weapon(){{
+            // Long centre cannon (valkyrie-cannon.png, pivot at the hull centre): traverses +-24 deg in its hull channel,
+            // piercing shells against heavy targets, fires while driving too.
+            weapons.add(new Weapon("orbital-rail-fortress-valkyrie-cannon"){{
                 x = 0f;
                 y = 0f;
-                shootY = 28.6f;
+                shootY = 26f;
+                layerOffset = 0.001f;
                 mirror = false;
                 useAttackRange = false;
                 rotate = true;
@@ -525,7 +540,7 @@ public class OFUnitTypes{
                 rotationLimit = 24f;
                 shootCone = 4f;
                 reload = 75f;
-                recoil = 0f;
+                recoil = 2f;
                 shake = 2.5f;
                 shootSound = Sounds.shootScepter;
 
@@ -728,7 +743,7 @@ public class OFUnitTypes{
                         cells = c;
                     }
 
-                    bullet = new MissileBulletType(3.4f, 40f){{
+                    bullet = new GuidedMissileBulletType(3.4f, 40f){{
                         lifetime = 153f; // ~520 units (65 tiles)
                         splashDamage = 35f;
                         splashDamageRadius = 20f;

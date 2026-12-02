@@ -95,16 +95,23 @@ public class OFControls{
         return unit != null && unit.type instanceof SiegeTankUnitType ? unit : null;
     }
 
+    /** " [K]" hint for the anchor button on desktop ("[[" escapes the bracket from colour markup), or "" if unbound. */
+    static String keyLabel(){
+        if(mobile || toggleBind == null || toggleBind.value == null || toggleBind.value.key == null) return "";
+        return " [lightgray][[" + toggleBind.value.key.value + "][]";
+    }
+
     private static void buildHud(){
         ui.hudGroup.fill(t -> {
             t.name = "of-anchor-controls";
-            t.left().bottom()
-                .marginLeft(Core.scene.marginLeft + 10f)
-                .marginBottom(Core.scene.marginBottom + (mobile ? 112f : 64f));
+            // bottom centre, like a vehicle mode switch: clear of the sandbox panel and the command buttons
+            // (bottom left), the block menu (bottom right) and, on PC, the respawn/building hint (bottom centre)
+            t.bottom()
+                .marginBottom(Core.scene.marginBottom + (mobile ? 58f : 52f));
             t.visible(() -> state.isGame() && ui.hudfrag.shown && controlled() != null);
 
             final int[] lastState = {-1};
-            TextButton button = t.button("", Styles.togglet, OFControls::toggle).minWidth(190f).height(54f).pad(6f).get();
+            TextButton button = t.button("", Styles.togglet, OFControls::toggle).minWidth(190f).height(mobile ? 58f : 50f).pad(4f).get();
             button.update(() -> {
                 Unit unit = controlled();
                 if(unit == null) return;
@@ -117,8 +124,7 @@ public class OFControls{
                 if(keyHash == lastState[0]) return;
                 lastState[0] = keyHash;
 
-                String key = !mobile && toggleBind != null && toggleBind.value != null
-                    ? " [lightgray][" + toggleBind.value.toString() + "][]" : "";
+                String key = keyLabel();
                 String label = switch(mode){
                     case 1 -> Core.bundle.format("orbital-rail-fortress.anchoring", pct);
                     case 2 -> Core.bundle.format("orbital-rail-fortress.retracting", pct);

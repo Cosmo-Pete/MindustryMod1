@@ -11,6 +11,7 @@ import mindustry.entities.bullet.*;
 import mindustry.game.*;
 import mindustry.gen.*;
 import mindustry.graphics.*;
+import orbitalfortress.world.*;
 
 import static mindustry.Vars.*;
 
@@ -126,20 +127,24 @@ public class OrbitalStrikeBulletType extends ArtilleryBulletType{
     public void callStrike(Team team, float x, float y){
         markerEffect.at(x, y, strikeRadius);
         if(!headless) Sounds.shootEnergyField.at(x, y, 1.4f, 0.3f);
-        Time.run(strikeDelay, () -> {
-            if(!state.isGame()) return;
-            strikeEffect.at(x, y, strikeRadius);
-            Effect.shake(9f, 40f, x, y);
-            strikeSound.at(x, y, Mathf.random(0.9f, 1.1f), 1.2f);
-            Fx.massiveExplosion.at(x, y);
-            if(!net.client()){
-                Damage.damage(team, x, y, strikeRadius, strikeDamage);
-                for(int i = 0; i < 6; i++){
-                    if(!Mathf.chance(strikeFireChance)) continue;
-                    var tile = world.tileWorld(x + Mathf.range(strikeRadius * 0.8f), y + Mathf.range(strikeRadius * 0.8f));
-                    if(tile != null) Fires.create(tile);
-                }
+        // timed by OFPersistence (game time, saved with the map, dropped when the world resets)
+        OFPersistence.scheduleStrike(this, team, x, y, strikeDelay);
+    }
+
+    /** The beam comes down: area damage, burning ground, screen shake. */
+    public void strike(Team team, float x, float y){
+        if(!state.isGame()) return;
+        strikeEffect.at(x, y, strikeRadius);
+        Effect.shake(9f, 40f, x, y);
+        strikeSound.at(x, y, Mathf.random(0.9f, 1.1f), 1.2f);
+        Fx.massiveExplosion.at(x, y);
+        if(!net.client()){
+            Damage.damage(team, x, y, strikeRadius, strikeDamage);
+            for(int i = 0; i < 6; i++){
+                if(!Mathf.chance(strikeFireChance)) continue;
+                var tile = world.tileWorld(x + Mathf.range(strikeRadius * 0.8f), y + Mathf.range(strikeRadius * 0.8f));
+                if(tile != null) Fires.create(tile);
             }
-        });
+        }
     }
 }

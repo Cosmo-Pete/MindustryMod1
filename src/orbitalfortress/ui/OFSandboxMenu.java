@@ -9,7 +9,9 @@ import mindustry.game.EventType.*;
 import mindustry.gen.*;
 import mindustry.type.*;
 import mindustry.ui.*;
+import mindustry.world.blocks.units.UnitFactory.*;
 import orbitalfortress.content.*;
+import orbitalfortress.world.*;
 
 import static mindustry.Vars.*;
 
@@ -49,8 +51,9 @@ public class OFSandboxMenu{
                 panel.button("", Styles.togglet, () -> {
                     expanded = !expanded;
                     rebuildContent(panel);
-                }).height(38f).minWidth(138f).update(b -> {
+                }).height(38f).minWidth(180f).update(b -> {
                     if(lastExpanded[0] == expanded) return;
+                    b.getLabel().setWrap(false);
                     lastExpanded[0] = expanded;
                     b.setText(Core.bundle.get(expanded ? "orbital-rail-fortress.sandbox.hide" : "orbital-rail-fortress.sandbox.open"));
                     b.setChecked(expanded);
@@ -100,6 +103,7 @@ public class OFSandboxMenu{
             actions.button(Core.bundle.get("orbital-rail-fortress.sandbox.heal"), Styles.defaultt, OFSandboxMenu::healPlayerUnits);
             actions.button(Core.bundle.get("orbital-rail-fortress.sandbox.clear"), Styles.defaultt, OFSandboxMenu::clearEnemyUnits);
         }).growX().row();
+        body.button(Core.bundle.get("orbital-rail-fortress.sandbox.fill"), Styles.defaultt, OFSandboxMenu::fillFactories).height(32f).row();
     }
 
     private static Team targetTeam(){
@@ -111,13 +115,46 @@ public class OFSandboxMenu{
 
     private static void spawnTank(UnitType type){
         if(!available()) return;
-        float sx = player != null ? player.x : Core.camera.position.x;
-        float sy = player != null ? player.y : Core.camera.position.y;
-        float ox = Mathf.range(24f), oy = Mathf.range(24f);
-        Unit u = type.spawn(targetTeam(), sx + ox, sy + oy);
+        Unit own = player != null && player.unit() != null && !player.unit().dead ? player.unit() : null;
+        float sx = own != null ? own.x : Core.camera.position.x;
+        float sy = own != null ? own.y : Core.camera.position.y;
+        float facing = own != null ? own.rotation : 90f;
+        float ownSize = own != null ? own.hitSize : 0f;
+        Tmp.v1.set(spawnOffset(ownSize, type.hitSize, spawnEnemy), 0f).rotate(facing);
+        float x = Mathf.clamp(sx + Tmp.v1.x + Mathf.range(12f), 0f, world.unitWidth());
+        float y = Mathf.clamp(sy + Tmp.v1.y + Mathf.range(12f), 0f, world.unitHeight());
+        Unit u = type.spawn(targetTeam(), x, y);
         if(u != null){
-            u.rotation = player != null && player.unit() != null ? player.unit().rotation : 90f;
+            // allies face the same way as the player; enemies face the player
+            u.rotation = spawnEnemy ? facing + 180f : facing;
         }
+    }
+
+    /**
+     * How far in front of the player (world units) a tank is spawned so it never lands on top of the player's unit:
+     * allies just clear of it, enemies about 40 tiles away so they do not open fire point-blank.
+     */
+    public static float spawnOffset(float ownHitSize, float spawnHitSize, boolean enemy){
+        float clear = ownHitSize / 2f + spawnHitSize / 2f + 16f;
+        return enemy ? Math.max(clear, 40f * 8f) : clear;
+    }
+
+    /** Loads every Orbital Foundry / Dreadnought Dock of the player's team with the items for its current unit (or its first). */
+    private static void fillFactories(){
+        if(!available() || player == null) return;
+        Team team = player.team();
+        Groups.build.each(b -> b.team == team && b.block instanceof OrbitalFoundry && b instanceof UnitFactoryBuild, b -> {
+            OrbitalFoundry block = (OrbitalFoundry)b.block;
+            UnitFactoryBuild build = (UnitFactoryBuild)b;
+            if(block.plans.isEmpty()) return;
+            if(build.currentPlan < 0 || build.currentPlan >= block.plans.size){
+                build.configure(0);
+            }
+            int plan = Math.max(0, build.currentPlan);
+            for(ItemStack stack : block.plans.get(plan).requirements){
+                b.items.set(stack.item, Math.min(block.itemCapacity, Math.max(b.items.get(stack.item), stack.amount)));
+            }
+        });
     }
 
     private static void healPlayerUnits(){
