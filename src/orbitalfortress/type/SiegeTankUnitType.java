@@ -29,7 +29,7 @@ import static mindustry.Vars.*;
 public class SiegeTankUnitType extends OFTankUnitType{
     /** Anchor foot positions (world units, x right / y forward) of the right side; mirrored for the left side. */
     public Vec2[] anchorFeet = {};
-    /** Point the main weapon fires from, used for the charge glow. */
+    /** Distance along the main weapon's barrel (from its mount) where the charge glow sits. */
     public float reactorY = 0f;
     /** Hull turn speed (degrees/tick) while anchored. */
     public float anchoredTurnSpeed = 0.4f;
@@ -85,7 +85,7 @@ public class SiegeTankUnitType extends OFTankUnitType{
 
             // The anchored status also stops normal turning, so slowly traverse the hull toward the target here,
             // so the main weapon (which has a limited rotation arc) can bring its beam on target.
-            if(main.shoot){
+            if(main.shoot && anchoredTurnSpeed > 0f){
                 float targetAngle = Angles.angle(unit.x, unit.y, main.aimX, main.aimY);
                 unit.rotation = Angles.moveToward(unit.rotation, targetAngle, anchoredTurnSpeed * Time.delta);
             }
@@ -162,7 +162,10 @@ public class SiegeTankUnitType extends OFTankUnitType{
         float idle = 0.12f + Mathf.absin(Time.time, 25f, 0.08f);
         float glow = main.bullet != null ? 1f : Math.max(idle, main.charge);
         if(glow > 0.001f){
-            Tmp.v1.trns(unit.rotation, reactorY).add(unit);
+            // follow the main weapon: mount position, then along its current aim
+            float aim = unit.rotation + (main.weapon.rotate ? main.rotation : main.weapon.baseRotation);
+            Tmp.v1.trns(unit.rotation - 90f, main.weapon.x, main.weapon.y).add(unit);
+            Tmp.v1.add(Tmp.v2.trns(aim, reactorY));
             float pulse = 1f + Mathf.absin(Time.time, 3f, 0.15f);
             Draw.z(Layer.effect);
             Draw.blend(Blending.additive);

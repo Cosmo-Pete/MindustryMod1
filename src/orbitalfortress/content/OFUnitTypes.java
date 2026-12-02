@@ -1,6 +1,7 @@
 package orbitalfortress.content;
 
 import arc.graphics.*;
+import arc.math.*;
 import arc.math.geom.*;
 import mindustry.content.*;
 import mindustry.entities.bullet.*;
@@ -120,14 +121,17 @@ public class OFUnitTypes{
             crushDamage = 12f;
             crushFragile = true;
             floorMultiplier = 0.3f;
-            faceTarget = true;
+            // the hull never turns toward targets; only the reactor turret does
+            faceTarget = false;
+            anchoredTurnSpeed = 0f;
             immunities.addAll(StatusEffects.burning, StatusEffects.melting);
 
             tankMoveSound = Sounds.tankMoveHeavy;
             drawCell = false;
             treadRects = new Rect[0];
 
-            reactorY = 15f;
+            // charge glow sits on the reactor dome: 17.5 units along the barrel from the turret pivot
+            reactorY = 17.5f;
 
             treadAnims = new TreadAnim[]{
                 new TreadAnim(-24.375f, 25.5f, 9),
@@ -137,7 +141,8 @@ public class OFUnitTypes{
             };
 
             // 8 anchors (4 per side, mirrored). Leg sprite points 33.8 degrees from +x when unrotated,
-            // its center is the hip joint. Stowed: folded back under the hull. Deployed: splayed out.
+            // its center is the hip joint. Stowed: retracted to zero size deep under the hull, so nothing shows
+            // while driving. Deploying: they slide out of the hull, grow to full size and unfold.
             float legBaseAngle = 33.8f, stowedDir = -100f;
             float[][] hips = {{37.4f, -18f}, {42f, -7.8f}, {42.5f, 2.4f}, {39.9f, 12.6f}};
             float[] deployedDir = {8f, 24f, 38f, 52f};
@@ -151,26 +156,30 @@ public class OFUnitTypes{
                 parts.add(new RegionPart("-leg"){{
                     mirror = true;
                     under = true;
-                    progress = PartProgress.warmup;
-                    x = hx - 8f;
+                    progress = PartProgress.warmup.curve(Interp.pow2Out);
+                    growProgress = PartProgress.warmup.curve(Interp.pow3Out);
+                    x = hx - 16f;
                     y = hy;
+                    xScl = yScl = 0f;
+                    growX = growY = 1f;
                     rotation = stowedDir - legBaseAngle;
-                    moveX = 8f;
+                    moveX = 16f;
                     moveRot = dir - stowedDir;
                 }});
             }
 
-            // Main weapon: the Hyperion plasma projector (no sprite, fires from the reactor).
+            // Main weapon: the Hyperion plasma projector, the golden reactor turret in the middle of the hull
+            // (sprite hyperion-reactor.png, pivot at its centre). Only the turret traverses; the anchored hull stays put.
             // Anchor (warmup) -> 4 s charge -> 5 s continuous beam -> 8 s cooldown.
-            weapons.add(new Weapon(){{
+            weapons.add(new Weapon("orbital-rail-fortress-hyperion-reactor"){{
                 x = 0f;
-                y = 0f;
-                shootY = 16f;
+                y = -7.5f;
+                shootY = 23.5f;
                 mirror = false;
                 rotate = true;
-                rotateSpeed = 0.35f;
-                rotationLimit = 60f;
+                rotateSpeed = 0.5f;
                 shootCone = 6f;
+                layerOffset = 0.01f;
 
                 continuous = true;
                 reload = 60f * 8f;
