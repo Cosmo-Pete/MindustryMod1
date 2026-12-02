@@ -110,7 +110,7 @@ public class SiegeTankUnitType extends OFTankUnitType{
 
     protected static class AnchorState{
         boolean beamActive, planted, playerAnchor, wasPlayer;
-        float deploy, salvoTimer;
+        float deploy, salvoTimer, shockwaveTimer = -1f;
     }
 
     /** How fast the anchors deploy / retract in player mode (fraction per tick; 1/80 = about 1.3 s). */
@@ -267,6 +267,13 @@ public class SiegeTankUnitType extends OFTankUnitType{
         if(shockwaveOnBeamEnd && state.beamActive && !beamActive){
             shockwave(unit);
         }
+        if(state.shockwaveTimer >= 0f){
+            state.shockwaveTimer -= Time.delta;
+            if(state.shockwaveTimer <= 0f){
+                state.shockwaveTimer = -1f;
+                if(unit.isValid()) shockwave(unit);
+            }
+        }
         state.beamActive = beamActive;
     }
 
@@ -275,10 +282,8 @@ public class SiegeTankUnitType extends OFTankUnitType{
         AnchorState state = states.computeIfAbsent(unit, u -> new AnchorState());
         state.salvoTimer = Math.max(state.salvoTimer, mount.weapon.shoot.shots * mount.weapon.shoot.shotDelay + 4f);
         if(shockwaveOnSalvo){
-            // counted from the first projectile (after any charge-up)
-            Time.run(mount.weapon.shoot.firstShotDelay + salvoShockwaveDelay, () -> {
-                if(mindustry.Vars.state.isGame() && unit.isValid()) shockwave(unit);
-            });
+            // counted from the first projectile (after any charge-up), ticked with game time so pauses & map resets are clean
+            state.shockwaveTimer = mount.weapon.shoot.firstShotDelay + salvoShockwaveDelay;
         }
     }
 

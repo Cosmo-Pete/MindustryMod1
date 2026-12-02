@@ -75,6 +75,18 @@ public class ModLogicTest{
     }
 
     @Test
+    void cameraZoomScalesOutMonotonicallyWithVehicleSize(){
+        float base = 1.5f;
+        float core = OFCameraZoom.minZoomFor(12f, base);
+        float tank = OFCameraZoom.minZoomFor(70f, base);
+        float aurelius = OFCameraZoom.minZoomFor(96f, base);
+        float warship = OFCameraZoom.minZoomFor(180f, base);
+        assertEquals(base, core, 0.001f);
+        assertTrue(tank < core && aurelius < tank && warship < aurelius);
+        assertTrue(OFCameraZoom.preferredZoomFor(180f, base) >= warship);
+    }
+
+    @Test
     void bundleContainsAllRequiredNameAndDescriptionKeys() throws IOException{
         Properties props = new Properties();
         try(Reader r = Files.newBufferedReader(Path.of("assets/bundles/bundle.properties"), StandardCharsets.UTF_8)){
@@ -154,7 +166,9 @@ public class ModLogicTest{
 
         String[] turrets = {
             "chronos-turret", "chronos-pd", "tartarus-turret", "tartarus-pd",
-            "aether-turret", "aether-pd", "nemesis-pd"
+            "aether-turret", "aether-pd", "nemesis-pd",
+            "solaris-turret", "hyperion-battery", "seraphim-gun", "valkyrie-gun",
+            "aurelius-railgun", "aurelius-defense"
         };
         for(String t : turrets){
             BufferedImage img = ImageIO.read(Path.of("assets/sprites/units/" + t + ".png").toFile());

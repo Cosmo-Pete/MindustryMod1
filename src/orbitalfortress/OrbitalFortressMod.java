@@ -22,6 +22,7 @@ public class OrbitalFortressMod extends Mod{
     public void init(){
         OFPersistence.init();
         OFControls.init();
+        OFCameraZoom.init();
         OFSandboxMenu.init();
     }
 }

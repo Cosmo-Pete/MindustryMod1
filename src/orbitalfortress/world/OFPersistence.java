@@ -28,8 +28,8 @@ import static mindustry.Vars.*;
  */
 public class OFPersistence{
     public static final String chunkName = "orbital-rail-fortress";
-    /** Bump when the chunk layout changes; older chunks are skipped. */
-    static final int chunkVersion = 1;
+    /** Bump when the chunk layout changes; v1 saves remain readable. */
+    static final int chunkVersion = 2;
     /** How far (world units) a loaded unit may be from its saved position and still be matched. */
     static final float matchDistance = 4f;
 
@@ -116,7 +116,7 @@ public class OFPersistence{
         Groups.unit.each(u -> u.type instanceof SiegeTankUnitType st && st.getPlayerAnchor(u), anchored::add);
         stream.writeInt(anchored.size);
         for(Unit u : anchored){
-            stream.writeShort(u.type.id);
+            stream.writeUTF(u.type.name);
             stream.writeFloat(u.x);
             stream.writeFloat(u.y);
         }
@@ -134,16 +134,18 @@ public class OFPersistence{
     static void readState(DataInput stream) throws IOException{
         strikes.clear();
         int version = stream.readInt();
-        if(version != chunkVersion){
+        if(version != 1 && version != chunkVersion){
             Log.warn("[Orbital Rail-Fortress] Unknown save data version @, skipped.", version);
             return;
         }
 
         int anchoredCount = stream.readInt(), restored = 0;
         for(int i = 0; i < anchoredCount; i++){
-            short typeId = stream.readShort();
+            UnitType loadedType = version == 1
+                ? content.getByID(ContentType.unit, stream.readShort())
+                : content.unit(stream.readUTF());
             float x = stream.readFloat(), y = stream.readFloat();
-            if(content.getByID(ContentType.unit, typeId) instanceof SiegeTankUnitType type){
+            if(loadedType instanceof SiegeTankUnitType type){
                 Unit unit = closestOfType(type, x, y);
                 if(unit != null){
                     type.setPlayerAnchor(unit, true);

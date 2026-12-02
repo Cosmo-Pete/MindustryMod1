@@ -29,16 +29,16 @@ public class OFBlocks{
             armor = 12f;
             consumePower(40f);
             plans = Seq.with(
-                new UnitPlan(OFUnitTypes.solaris, 60f * 60f * 2f, with(
+                new UnitPlan(OFUnitTypes.solaris, 60f * 45f, with(
                     Items.silicon, 1200, Items.thorium, 800, Items.plastanium, 600, Items.surgeAlloy, 500
                 )),
-                new UnitPlan(OFUnitTypes.hyperion, 60f * 60f * 4f, with(
+                new UnitPlan(OFUnitTypes.hyperion, 60f * 75f, with(
                     Items.silicon, 2500, Items.thorium, 1500, Items.plastanium, 1000, Items.surgeAlloy, 1200, Items.phaseFabric, 600
                 )),
-                new UnitPlan(OFUnitTypes.seraphim, 60f * 60f * 4f, with(
+                new UnitPlan(OFUnitTypes.seraphim, 60f * 75f, with(
                     Items.silicon, 2400, Items.thorium, 1600, Items.plastanium, 900, Items.surgeAlloy, 1300, Items.phaseFabric, 500
                 )),
-                new UnitPlan(OFUnitTypes.valkyrie, 60f * 60f * 4f, with(
+                new UnitPlan(OFUnitTypes.valkyrie, 60f * 75f, with(
                     Items.silicon, 2600, Items.thorium, 1400, Items.plastanium, 1100, Items.surgeAlloy, 1100, Items.phaseFabric, 500
                 ))
             );
@@ -58,7 +58,7 @@ public class OFBlocks{
             armor = 16f;
             consumePower(70f);
             plans = Seq.with(
-                new UnitPlan(OFUnitTypes.aurelius, 60f * 60f * 8f, with(
+                new UnitPlan(OFUnitTypes.aurelius, 60f * 120f, with(
                     Items.silicon, 5000, Items.thorium, 3500, Items.plastanium, 2500, Items.surgeAlloy, 3000, Items.phaseFabric, 1500
                 ))
             );
@@ -76,19 +76,19 @@ public class OFBlocks{
             armor = 15f;
             consumePower(65f);
             plans = Seq.with(
-                new UnitPlan(OFUnitTypes.aether, 60f * 60f * 4.5f, with(
+                new UnitPlan(OFUnitTypes.aether, 60f * 90f, with(
                     Items.silicon, 2800, Items.thorium, 1800, Items.plastanium, 1400, Items.surgeAlloy, 1300, Items.phaseFabric, 800
                 )),
-                new UnitPlan(OFUnitTypes.nemesis, 60f * 60f * 4.5f, with(
+                new UnitPlan(OFUnitTypes.nemesis, 60f * 90f, with(
                     Items.silicon, 2600, Items.thorium, 2000, Items.plastanium, 1100, Items.surgeAlloy, 1500, Items.phaseFabric, 700
                 )),
-                new UnitPlan(OFUnitTypes.tartarus, 60f * 60f * 6f, with(
+                new UnitPlan(OFUnitTypes.tartarus, 60f * 120f, with(
                     Items.silicon, 3800, Items.thorium, 2600, Items.plastanium, 1800, Items.surgeAlloy, 2100, Items.phaseFabric, 1100
                 )),
-                new UnitPlan(OFUnitTypes.chronos, 60f * 60f * 9f, with(
+                new UnitPlan(OFUnitTypes.chronos, 60f * 150f, with(
                     Items.silicon, 5600, Items.thorium, 4000, Items.plastanium, 2800, Items.surgeAlloy, 3400, Items.phaseFabric, 1800
                 )),
-                new UnitPlan(OFUnitTypes.tartarusDrone, 60f * 20f, with(
+                new UnitPlan(OFUnitTypes.tartarusDrone, 60f * 8f, with(
                     Items.silicon, 120, Items.lead, 80, Items.graphite, 70
                 ))
             );
