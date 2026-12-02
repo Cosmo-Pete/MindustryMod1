@@ -546,7 +546,7 @@ public class OFUnitTypes{
                 }};
             }});
 
-            // Long centre cannon (valkyrie-cannon.png, pivot at the hull centre): traverses +-24 deg in its hull channel,
+            // Long centre cannon (valkyrie-cannon.png, pivot at the hull centre): full 360 deg traverse so it can always fire,
             // piercing shells against heavy targets, fires while driving too.
             weapons.add(new Weapon("orbital-rail-fortress-valkyrie-cannon"){{
                 x = 0f;
@@ -556,8 +556,7 @@ public class OFUnitTypes{
                 mirror = false;
                 useAttackRange = false;
                 rotate = true;
-                rotateSpeed = 2f;
-                rotationLimit = 24f;
+                rotateSpeed = 3f;
                 shootCone = 4f;
                 reload = 75f;
                 recoil = 2f;

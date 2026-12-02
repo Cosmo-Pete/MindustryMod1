@@ -27,6 +27,15 @@ public class OFShipUnitType extends UnitType{
     private static final Color railSparkColor = Color.valueOf("7de2ff");
     private static final Color runwayAmber = Color.valueOf("ff9a3b");
     private static final Color runwayHot = Color.valueOf("ffe39e");
+    private static final Color ventHotColor = Color.valueOf("ffb866");
+
+    public static final Effect ventSteamEffect = new Effect(38f, e -> {
+        Draw.color(Color.white, ventHotColor, e.fin());
+        Draw.alpha(0.65f * e.fout());
+        Angles.randLenVectors(e.id, 4, 2f + e.finpow() * 14f, e.rotation, 32f, (x, y) ->
+            Fill.circle(e.x + x, e.y + y, 1.5f + e.fin() * 3.8f));
+        Draw.reset();
+    });
 
     /** Tracks last-frame rotation and smoothed angular velocity (deg/60Hz tick) per unit ID. */
     private static final IntFloatMap lastRotations = new IntFloatMap();
@@ -85,17 +94,18 @@ public class OFShipUnitType extends UnitType{
 
     /** Carrier flight-deck sequential guide lights (e.g. Tartarus left runway). */
     public boolean hasRunwayLights = false;
-    public float runwayX = 0f, runwayHalfWidth = 2.5f, runwayYStart = -26f, runwayYEnd = 2f;
-    public int runwayLightCount = 7;
+    public float runwayX = 0f, runwayHalfWidth = 7.5f, runwayYStart = -78f, runwayYEnd = 10f;
+    public float runwayLightRadius = 2.4f;
+    public int runwayLightCount = 8;
 
     /** Symmetrical energy/shield nodes that occasionally arc small ambient sparks. */
     public boolean hasShieldNodes = false;
-    public float shieldNodeX = 14.3f, shieldNodeY = 8.2f;
+    public float shieldNodeX = 43f, shieldNodeY = 24.7f;
     public Color shieldNodeColor = Color.valueOf("7ef0ff");
 
     /** Progressive charge channel along central barrel (weapon[0]). */
     public boolean hasRailChargeChannel = false;
-    public float railStartY = -12f, railEndY = 42f, railWidth = 1.45f;
+    public float railStartY = -38.9f, railEndY = 127.9f, railWidth = 3.8f, railSparkSpread = 6.5f;
     public Color railChargeColor = Color.valueOf("57ceff");
     /** Optional side radiator vent effect while recoiling after firing weapon[0]. */
     public float ventX = 0f, ventY = 0f;
@@ -177,15 +187,25 @@ public class OFShipUnitType extends UnitType{
             WeaponMount main = unit.mounts[0];
             if(main.charge > 0.08f && Mathf.chanceDelta(0.12f + main.charge * 0.45f)){
                 float along = Mathf.lerp(railStartY, railEndY, Mathf.random());
-                float side = Mathf.randomBoolean() ? 2.6f : -2.6f;
+                float side = Mathf.randomBoolean() ? railSparkSpread : -railSparkSpread;
                 Tmp.v1.set(side, along).rotate(unit.rotation - 90f);
                 Fx.chainEmp.at(unit.x + Tmp.v1.x, unit.y + Tmp.v1.y, unit.rotation + Mathf.range(50f), railSparkColor);
             }
-            if(ventX > 0f && main.heat > 0.25f && Mathf.chanceDelta(0.28f * main.heat)){
+            if(ventX > 0f && main.heat > 0.25f && Mathf.chanceDelta(0.32f * main.heat)){
                 for(int s : Mathf.signs){
                     Tmp.v1.set(s * ventX, ventY).rotate(unit.rotation - 90f);
-                    Fx.smokeCloud.at(unit.x + Tmp.v1.x, unit.y + Tmp.v1.y, unit.rotation - 90f * s);
+                    ventSteamEffect.at(unit.x + Tmp.v1.x, unit.y + Tmp.v1.y, unit.rotation - 90f * s);
                 }
+            }
+        }
+
+        // Low-HP hull battle damage smoke & sparks on crippled warships
+        if(unit.healthf() < 0.38f && Mathf.chanceDelta(0.18f * (1f - unit.healthf()))){
+            Tmp.v1.rnd(hitSize * 0.38f);
+            if(Mathf.chance(0.45f)){
+                Fx.smoke.at(unit.x + Tmp.v1.x, unit.y + Tmp.v1.y);
+            }else{
+                Fx.hitEmpSpark.at(unit.x + Tmp.v1.x, unit.y + Tmp.v1.y, Mathf.random(360f), heatGlowColor);
             }
         }
     }
@@ -236,6 +256,9 @@ public class OFShipUnitType extends UnitType{
             Draw.color(inner, 0.88f);
             Fill.circle(ex, ey, w * 0.36f);
             Drawf.tri(ex, ey, w * 0.52f, len * 0.58f, backAngle);
+            if(i == 0 || i == thrusters.size - 1 || t.turnSign == 0){
+                Drawf.light(ex, ey, len * 1.15f, t.outerColor, 0.28f * thrust);
+            }
         }
 
         Draw.blend();
@@ -275,9 +298,9 @@ public class OFShipUnitType extends UnitType{
                 for(int s : Mathf.signs){
                     Tmp.v1.set(runwayX + s * runwayHalfWidth, ly).rotate(rot);
                     Draw.color(runwayAmber, lit * 0.85f);
-                    Fill.circle(unit.x + Tmp.v1.x, unit.y + Tmp.v1.y, 1.05f);
+                    Fill.circle(unit.x + Tmp.v1.x, unit.y + Tmp.v1.y, runwayLightRadius);
                     Draw.color(runwayHot, lit * 0.9f);
-                    Fill.circle(unit.x + Tmp.v1.x, unit.y + Tmp.v1.y, 0.5f);
+                    Fill.circle(unit.x + Tmp.v1.x, unit.y + Tmp.v1.y, runwayLightRadius * 0.48f);
                 }
             }
             Draw.blend();

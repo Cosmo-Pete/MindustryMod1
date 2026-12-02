@@ -51,3 +51,5 @@ GitHub Actions builds the combined jar on every push.
 ## Credits
 
 Sprites are cut from the faction concept art; sounds are synthesized for this mod. Based on Anuke's Mindustry Java mod template.
+
+The four orbital warships (Aether, Nemesis, Tartarus with its strike drones, Chronos) and the Orbital Shipyard were made with Gemini (Google), co-author of that work.
