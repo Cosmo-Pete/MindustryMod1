@@ -10,6 +10,7 @@ public class OrbitalFortressMod extends Mod{
     @Override
     public void loadContent(){
         Log.info("[Orbital Rail-Fortress] Loading content.");
+        OFSounds.load();
         OFStatusEffects.load();
         OFUnitTypes.load();
         OFBlocks.load();

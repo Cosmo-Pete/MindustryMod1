@@ -86,6 +86,8 @@ public class SiegeTankUnitType extends OFTankUnitType{
 
     /** How fast the anchors deploy / retract in player mode (fraction per tick; 1/80 = about 1.3 s). */
     public float deploySpeed = 1f / 80f;
+    /** Played when the legs plant (set in content, e.g. OFSounds.anchor). */
+    public arc.audio.Sound anchorSound = Sounds.none;
 
     public SiegeTankUnitType(String name){
         super(name);
@@ -169,6 +171,7 @@ public class SiegeTankUnitType extends OFTankUnitType{
                 }
             }
             Effect.shake(3f, 20f, unit);
+            anchorSound.at(unit.x, unit.y, Mathf.random(0.9f, 1.05f), 1f);
         }
         state.planted = planted;
 

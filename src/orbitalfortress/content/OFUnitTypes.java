@@ -58,6 +58,8 @@ public class OFUnitTypes{
         // For comparison, the vanilla T5 tank "conquer" has 22000 health and 26 armor.
         solaris = new RailTankUnitType("solaris"){{
             constructor = TankUnit::create;
+            trackPoints = new Vec2[]{new Vec2(16.5f, -16f)};
+            trackWidth = 7f;
 
             // animated treads (frames in assets/sprites/units/treads) and rail slot glow
             treadAnims = new TreadAnim[]{
@@ -93,7 +95,8 @@ public class OFUnitTypes{
 
             tankMoveSound = Sounds.tankMoveHeavy;
 
-            drawCell = false;
+            drawCell = true; // <name>-cell.png: gold trim takes the team colour (and darkens/flickers when damaged)
+            anchorSound = OFSounds.anchor;
             treadRects = new Rect[0];
 
             // Main rail cannon: fixed in the central slot of the hull, fires from the front end of the slot,
@@ -155,6 +158,8 @@ public class OFUnitTypes{
         // drawn 8 times), hyperion-battery.png (side turret). Anchoring logic lives in SiegeTankUnitType.
         hyperion = new SiegeTankUnitType("hyperion"){{
             constructor = TankUnit::create;
+            trackPoints = new Vec2[]{new Vec2(24f, -28f)};
+            trackWidth = 10f;
 
             hitSize = 72f;
             health = 120000f;
@@ -170,7 +175,8 @@ public class OFUnitTypes{
             immunities.addAll(StatusEffects.burning, StatusEffects.melting);
 
             tankMoveSound = Sounds.tankMoveHeavy;
-            drawCell = false;
+            drawCell = true; // <name>-cell.png: gold trim takes the team colour (and darkens/flickers when damaged)
+            anchorSound = OFSounds.anchor;
             treadRects = new Rect[0];
 
             // charge glow sits on the reactor dome: 17.5 units along the barrel from the turret pivot
@@ -237,7 +243,7 @@ public class OFUnitTypes{
                 // the gold ribs glow red hot while firing and cool down over the 8 s reload (hyperion-reactor-heat.png)
                 heatColor = Color.valueOf("ff4a1f");
                 cooldownTime = 60f * 8f;
-                chargeSound = Sounds.chargeVela;
+                chargeSound = OFSounds.charge;
                 shootSound = Sounds.beamMeltdown;
 
                 bullet = new ContinuousLaserBulletType(125f){{
@@ -301,6 +307,8 @@ public class OFUnitTypes{
         // pivot at its centre), seraphim-cannon-barrel.png (one barrel, used 3x with its own recoil), seraphim-gun.png.
         seraphim = new SiegeTankUnitType("seraphim"){{
             constructor = TankUnit::create;
+            trackPoints = new Vec2[]{new Vec2(30f, -25f)};
+            trackWidth = 10f;
 
             hitSize = 66f;
             health = 110000f;
@@ -313,7 +321,8 @@ public class OFUnitTypes{
             faceTarget = false;
             immunities.addAll(StatusEffects.burning, StatusEffects.melting);
             tankMoveSound = Sounds.tankMoveHeavy;
-            drawCell = false;
+            drawCell = true; // <name>-cell.png: gold trim takes the team colour (and darkens/flickers when damaged)
+            anchorSound = OFSounds.anchor;
             treadRects = new Rect[0];
 
             reactorGlow = false;
@@ -380,7 +389,7 @@ public class OFUnitTypes{
                     strikeDamage = 1600f;
                     shootEffect = Fx.shootBig2;
                     smokeEffect = Fx.shootSmokeTitan;
-                    strikeSound = Sounds.explosionReactor2;
+                    strikeSound = OFSounds.strike;
                 }};
             }});
 
@@ -415,6 +424,8 @@ public class OFUnitTypes{
         // hatch over each 2x2 missile block), valkyrie-gun.png. The long centre cannon is part of the hull.
         valkyrie = new SiegeTankUnitType("valkyrie"){{
             constructor = TankUnit::create;
+            trackPoints = new Vec2[]{new Vec2(27f, -28f)};
+            trackWidth = 10f;
 
             hitSize = 68f;
             health = 115000f;
@@ -427,7 +438,8 @@ public class OFUnitTypes{
             faceTarget = true;
             immunities.addAll(StatusEffects.burning, StatusEffects.melting);
             tankMoveSound = Sounds.tankMoveHeavy;
-            drawCell = false;
+            drawCell = true; // <name>-cell.png: gold trim takes the team colour (and darkens/flickers when damaged)
+            anchorSound = OFSounds.anchor;
             treadRects = new Rect[0];
 
             reactorGlow = false;
@@ -466,7 +478,7 @@ public class OFUnitTypes{
                 inaccuracy = 30f;
                 velocityRnd = 0.25f;
                 shake = 1f;
-                shootSound = Sounds.shootMissileSmall;
+                shootSound = OFSounds.missile;
                 shoot.shots = 48;
                 shoot.shotDelay = 2.5f;
 
@@ -565,6 +577,8 @@ public class OFUnitTypes{
         // (quad turret, pivot at its centre), aurelius-railgun.png, aurelius-defense.png, aurelius-leg-diag/-side.png.
         aurelius = new SiegeTankUnitType("aurelius"){{
             constructor = TankUnit::create;
+            trackPoints = new Vec2[]{new Vec2(44f, -55f), new Vec2(14f, -55f)};
+            trackWidth = 11f;
 
             hitSize = 96f;
             health = 250000f;
@@ -577,7 +591,8 @@ public class OFUnitTypes{
             faceTarget = false;
             immunities.addAll(StatusEffects.burning, StatusEffects.melting, StatusEffects.slow);
             tankMoveSound = Sounds.tankMoveHeavy;
-            drawCell = false;
+            drawCell = true; // <name>-cell.png: gold trim takes the team colour (and darkens/flickers when damaged)
+            anchorSound = OFSounds.anchor;
             treadRects = new Rect[0];
 
             reactorGlow = false;
@@ -702,7 +717,7 @@ public class OFUnitTypes{
                     reload = 60f * 3f;
                     inaccuracy = 25f;
                     velocityRnd = 0.2f;
-                    shootSound = Sounds.shootMissileSmall;
+                    shootSound = OFSounds.missile;
                     shoot.shots = 16;
                     shoot.shotDelay = 3f;
 

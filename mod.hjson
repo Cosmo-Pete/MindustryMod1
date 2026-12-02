@@ -11,10 +11,10 @@ author: "Cosmo-Pete"
 main: "orbitalfortress.OrbitalFortressMod"
 
 #the mod description as seen in the mod dialog
-description: "Super-heavy T9/T10 siege tanks of the Orbital Rail-Fortress faction."
+description: "Orbital Rail-Fortress faction: five white-gold siege tanks (Solaris T9, Hyperion, Seraphim, Valkyrie T10, Aurelius T11) that anchor themselves to fire, plus the animated Orbital Foundry and Dreadnought Dock. Drive one yourself and switch between driving and anchored mode with the on-screen button or K."
 
 #the mod version
-version: 0.1.0
+version: 0.2.0
 
 #the minimum game build required to run this mod
 minGameVersion: 160
