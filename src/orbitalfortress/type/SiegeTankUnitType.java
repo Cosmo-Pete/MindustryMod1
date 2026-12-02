@@ -58,7 +58,13 @@ public class SiegeTankUnitType extends OFTankUnitType{
 
     protected static class AnchorState{
         boolean beamActive, planted;
+        /** Player-controlled only: the anchor mode the player picked, and the deploy progress (0 = driving, 1 = anchored). */
+        boolean playerAnchor;
+        float deploy;
     }
+
+    /** How fast the anchors deploy / retract in player mode (fraction per tick; 1/80 = about 1.3 s). */
+    public float deploySpeed = 1f / 80f;
 
     public SiegeTankUnitType(String name){
         super(name);
@@ -67,7 +73,22 @@ public class SiegeTankUnitType extends OFTankUnitType{
     public boolean isAnchored(Unit unit){
         if(unit.mounts.length == 0) return false;
         WeaponMount main = unit.mounts[0];
-        return main.warmup > 0.05f || main.charging || main.bullet != null;
+        if(main.charging || main.bullet != null) return true;
+        if(unit.isPlayer()){
+            AnchorState state = states.get(unit);
+            return state != null && state.deploy > 0.02f;
+        }
+        return main.warmup > 0.05f;
+    }
+
+    /** Anchor mode a player picked for this unit (only used while a player controls it). */
+    public boolean getPlayerAnchor(Unit unit){
+        AnchorState state = states.get(unit);
+        return state != null && state.playerAnchor;
+    }
+
+    public void setPlayerAnchor(Unit unit, boolean anchored){
+        states.computeIfAbsent(unit, u -> new AnchorState()).playerAnchor = anchored;
     }
 
     @Override
@@ -77,6 +98,23 @@ public class SiegeTankUnitType extends OFTankUnitType{
 
         AnchorState state = states.computeIfAbsent(unit, u -> new AnchorState());
         WeaponMount main = unit.mounts[0];
+
+        if(unit.isPlayer()){
+            // Player mode: the player switches between driving and anchored (see OFControls).
+            // Driving: the main weapon is locked (warmup held at 0, below its minWarmup).
+            // Anchored: the legs stay planted even without shooting; the beam fires when the player shoots.
+            state.deploy = Mathf.approachDelta(state.deploy, state.playerAnchor ? 1f : 0f, deploySpeed);
+            if(!main.charging && main.bullet == null){
+                main.warmup = state.deploy;
+                // driving requested: no new shot may start, even while the legs are still retracting
+                // (a charge or beam already in progress finishes first, then the legs come up)
+                if(!state.playerAnchor) main.reload = Math.max(main.reload, 1f);
+            }
+        }else{
+            state.deploy = main.warmup;
+            state.playerAnchor = false;
+        }
+
         boolean anchored = isAnchored(unit);
 
         if(anchored){

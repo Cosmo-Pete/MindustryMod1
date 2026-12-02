@@ -15,16 +15,18 @@ import mindustry.world.blocks.units.*;
  * <ul>
  *     <li>The unit is printed layer by layer from its rear: faint hologram for the unbuilt part, scan line at the front.</li>
  *     <li>A gantry crane rides the rails above the bay and follows the build front; its trolley welds back and forth.</li>
- *     <li>Four robotic arms weld at the build front.</li>
+ *     <li>Four two-jointed robot arms (inverse kinematics) move their welding heads along the build front.</li>
  *     <li>Blast doors on all four ports; the output doors slide open while a finished unit rolls out.</li>
  *     <li>Radar dishes spin on the corner towers, beacons blink, vents puff steam, the build pad glows.</li>
  * </ul>
- * Sprites: {@code <name>}, -top, -out, -door, -gantry, -trolley, -radar, -arm (assets/sprites/blocks).
+ * Sprites: {@code <name>}, -top, -out, -door, -gantry, -trolley, -radar, -arm-(upper|lower|joint|base|head)
+ * (assets/sprites/blocks).
  * All offsets below are world units from the block centre.
  */
 public class OrbitalFoundry extends UnitFactory{
     public float towerOffset = 32f, beaconOffset = 41.5f;
-    public float armOffset = 20f, armReach = 14f, armBaseAngle = 33.8f, armExtend = 3f;
+    /** Robot arms: base offset (diagonal), upper arm and forearm lengths between joint centres. */
+    public float armOffset = 20f, armUpper = 15f, armLower = 13f, armThickness = 1.2f;
     public float doorDepth = 38.1f, doorHalf = 6f, doorTravel = 12f;
     public float gantryTravel = 26f;
     public float trolleyTravel = 20f;
@@ -36,7 +38,8 @@ public class OrbitalFoundry extends UnitFactory{
     public Color holoColor = Color.valueOf("7fd6ff");
     public Color beaconColor = Color.valueOf("ff5a4a");
 
-    public TextureRegion armRegion, doorRegion, gantryRegion, trolleyRegion, radarRegion;
+    public TextureRegion doorRegion, gantryRegion, trolleyRegion, radarRegion;
+    public TextureRegion armUpperRegion, armLowerRegion, armJointRegion, armBaseRegion, armHeadRegion;
 
     public Effect weldEffect = new Effect(14f, e -> {
         Draw.color(Color.white, Color.valueOf("bfe9ff"), e.fin());
@@ -61,7 +64,11 @@ public class OrbitalFoundry extends UnitFactory{
     @Override
     public void load(){
         super.load();
-        armRegion = Core.atlas.find(name + "-arm");
+        armUpperRegion = Core.atlas.find(name + "-arm-upper");
+        armLowerRegion = Core.atlas.find(name + "-arm-lower");
+        armJointRegion = Core.atlas.find(name + "-arm-joint");
+        armBaseRegion = Core.atlas.find(name + "-arm-base");
+        armHeadRegion = Core.atlas.find(name + "-arm-head");
         doorRegion = Core.atlas.find(name + "-door");
         gantryRegion = Core.atlas.find(name + "-gantry");
         trolleyRegion = Core.atlas.find(name + "-trolley");
@@ -78,6 +85,9 @@ public class OrbitalFoundry extends UnitFactory{
         public float radarRot;
 
         private final TextureRegion built = new TextureRegion();
+        /** Current welding-head position of each arm, relative to the block centre. */
+        private final Vec2[] armTips = {new Vec2(), new Vec2(), new Vec2(), new Vec2()};
+        private boolean armsInit;
         private float frontY, halfW;
 
         @Override
@@ -191,30 +201,76 @@ public class OrbitalFoundry extends UnitFactory{
         }
 
         protected void drawArms(UnitPlan plan, float rot, float t){
-            if(!armRegion.found()) return;
-            Draw.z(Layer.blockOver + 0.16f);
-            for(int i = 0; i < 4; i++){
-                float hx = x + Geometry.d8edge(i).x * armOffset, hy = y + Geometry.d8edge(i).y * armOffset;
-                float phase = i * 1.7f;
-                float rest = Angles.angle(hx, hy, x, y);
-                float ang;
-                if(plan != null && work > 0.01f){
-                    float sweep = Mathf.sin(t * 0.05f + phase) * halfW * 0.6f;
-                    Tmp.v1.set(sweep, frontY).rotate(rot).add(x, y);
-                    ang = Angles.moveToward(rest, Angles.angle(hx, hy, Tmp.v1.x, Tmp.v1.y), 28f * work);
-                }else{
-                    ang = rest + Mathf.sin(t * 0.02f + phase) * 3f;
+            if(!armUpperRegion.found()) return;
+            float reach = armUpper + armLower;
+            if(!armsInit){
+                for(int i = 0; i < 4; i++){
+                    Point2 d = Geometry.d8edge(i);
+                    armTips[i].set(d.x, d.y).scl(armOffset * 0.5f);
                 }
-                float ext = (0.5f + 0.5f * Mathf.sin(t * 0.07f + phase * 2f)) * armExtend * work;
-                float ax = hx + Angles.trnsx(ang, ext), ay = hy + Angles.trnsy(ang, ext);
-                Draw.rect(armRegion, ax, ay, ang - armBaseAngle);
+                armsInit = true;
+            }
 
-                if(work > 0.5f){
-                    float tipx = ax + Angles.trnsx(ang, armReach), tipy = ay + Angles.trnsy(ang, armReach);
-                    if(Mathf.chanceDelta(0.08f * work)) weldEffect.at(tipx, tipy);
-                    Drawf.light(tipx, tipy, 14f, weldColor, 0.5f + Mathf.absin(t + i * 7f, 2f, 0.5f));
+            for(int i = 0; i < 4; i++){
+                Point2 d = Geometry.d8edge(i);
+                float bx = d.x * armOffset, by = d.y * armOffset;
+                float phase = i * 1.9f;
+
+                // where the welding head wants to be (relative to the block centre)
+                Vec2 target = Tmp.v3;
+                if(plan != null && work > 0.01f && payload == null){
+                    // in the unit's frame: stay on this arm's side, ride the build front, sweep a little
+                    Tmp.v1.set(bx, by).rotate(-rot);
+                    float lx = Tmp.v1.x * 0.45f + Mathf.sin(t * 0.06f + phase) * 7f;
+                    float ly = Mathf.clamp(frontY, Tmp.v1.y - 24f, Tmp.v1.y + 24f) + Mathf.sin(t * 0.11f + phase) * 1.5f;
+                    target.set(lx, ly).rotate(rot);
+                }else{
+                    // folded: tuck in toward the tower, slight idle sway
+                    target.set(bx, by).scl(0.55f).add(Mathf.sin(t * 0.02f + phase) * 1.2f, Mathf.cos(t * 0.017f + phase) * 1.2f);
+                }
+                armTips[i].lerpDelta(target, 0.07f);
+
+                // two-link inverse kinematics, elbow bent away from the block centre
+                float tx = armTips[i].x, ty = armTips[i].y;
+                float dist = Mathf.clamp(Mathf.dst(bx, by, tx, ty), Math.abs(armUpper - armLower) + 0.5f, reach - 0.05f);
+                float toTip = Angles.angle(bx, by, tx, ty);
+                float bend = Mathf.radDeg * (float)Math.acos(Mathf.clamp((armUpper * armUpper + dist * dist - armLower * armLower) / (2f * armUpper * dist), -1f, 1f));
+                float e1x = bx + Angles.trnsx(toTip + bend, armUpper), e1y = by + Angles.trnsy(toTip + bend, armUpper);
+                float e2x = bx + Angles.trnsx(toTip - bend, armUpper), e2y = by + Angles.trnsy(toTip - bend, armUpper);
+                boolean first = Mathf.len(e1x, e1y) >= Mathf.len(e2x, e2y);
+                float ex = first ? e1x : e2x, ey = first ? e1y : e2y;
+                float hx = bx + Angles.trnsx(toTip, dist), hy = by + Angles.trnsy(toTip, dist);
+                float upperAng = Angles.angle(bx, by, ex, ey), lowerAng = Angles.angle(ex, ey, hx, hy);
+
+                Draw.z(Layer.blockOver + 0.16f);
+                Draw.rect(armBaseRegion, x + bx, y + by, upperAng);
+                drawSegment(armUpperRegion, bx, by, ex, ey, upperAng, armUpper);
+                drawSegment(armLowerRegion, ex, ey, hx, hy, lowerAng, armLower);
+                Draw.rect(armHeadRegion, x + hx + Angles.trnsx(lowerAng, 1.5f), y + hy + Angles.trnsy(lowerAng, 1.5f), lowerAng);
+                Draw.rect(armJointRegion, x + bx, y + by);
+                Draw.rect(armJointRegion, x + ex, y + ey);
+
+                // welding: torch flame at the nozzle once the head is on target
+                if(work > 0.5f && armTips[i].dst(target) < 4f){
+                    float nx = x + hx + Angles.trnsx(lowerAng, 5.5f), ny = y + hy + Angles.trnsy(lowerAng, 5.5f);
+                    float flick = 0.6f + Mathf.absin(t + i * 5f, 1.3f, 0.4f);
+                    Draw.z(Layer.blockOver + 0.17f);
+                    Draw.blend(Blending.additive);
+                    Draw.color(weldColor, flick);
+                    Fill.circle(nx, ny, 1.1f);
+                    Draw.color(Color.white, flick);
+                    Fill.circle(nx, ny, 0.5f);
+                    Draw.blend();
+                    Draw.color();
+                    Drawf.light(nx, ny, 16f, weldColor, 0.7f * flick);
+                    if(Mathf.chanceDelta(0.1f * work)) weldEffect.at(nx, ny);
                 }
             }
+        }
+
+        private void drawSegment(TextureRegion region, float ax, float ay, float bx, float by, float angle, float length){
+            // segment sprites are horizontal with a joint cap (1.5 units) at each end
+            Draw.rect(region, x + (ax + bx) / 2f, y + (ay + by) / 2f, length + 3f, region.height * region.scl() * armThickness, angle);
         }
 
         protected void drawTowers(float t){

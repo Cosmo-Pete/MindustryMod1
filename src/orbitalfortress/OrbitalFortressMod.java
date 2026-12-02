@@ -3,6 +3,7 @@ package orbitalfortress;
 import arc.util.*;
 import mindustry.mod.*;
 import orbitalfortress.content.*;
+import orbitalfortress.ui.*;
 
 public class OrbitalFortressMod extends Mod{
 
@@ -13,5 +14,10 @@ public class OrbitalFortressMod extends Mod{
         OFUnitTypes.load();
         OFBlocks.load();
         OFBlocks.loadTechTree();
+    }
+
+    @Override
+    public void init(){
+        OFControls.init();
     }
 }
